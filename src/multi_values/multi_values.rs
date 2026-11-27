@@ -236,6 +236,27 @@ macro_rules! owned_view_match {
     };
 }
 
+/// Pushes a same-typed scalar directly into collection storage.
+macro_rules! multi_values_push_match {
+    ($collection:expr, $value:expr; $(([$($cfg:meta),*], $variant:ident, $type:ty, $data_type:expr, $materialization:ident, $json_class:ident, $number_projection:ident, $value_doc:literal, $multi_doc:literal $(, $_wire:tt)*)),+ $(,)?) => {
+        match (&mut $collection.repr, $value.repr) {
+            $(
+                $(#[$cfg])*
+                (MultiValuesRepr::$variant(values), ValueRepr::$variant(value)) => {
+                    values.push(value_storage_into_multi!($variant, value))
+                },
+            )+
+            $(
+                $(#[$cfg])*
+                (slot @ MultiValuesRepr::Unset(_), ValueRepr::$variant(value)) => {
+                    *slot = MultiValuesRepr::$variant(vec![value_storage_into_multi!($variant, value)]);
+                }
+            )+
+            _ => unreachable!(),
+        }
+    };
+}
+
 for_each_value_type!(impl_multi_values_constructors);
 
 impl MultiValues {
@@ -1258,6 +1279,74 @@ impl MultiValues {
         for_each_value_type!(multi_values_append_match, self, other);
 
         Ok(())
+    }
+
+    /// Appends one scalar value to this typed collection.
+    ///
+    /// The value's runtime type must match this collection's element type.
+    /// An unset value of the same type is ignored. A concrete value turns an
+    /// unset collection into a one-element collection. Owned values are moved
+    /// into storage. When the collection already has spare capacity, appending
+    /// an already owned value does not allocate. Growing the collection or
+    /// converting borrowed inputs to owned values may allocate.
+    ///
+    /// # Type Parameters
+    ///
+    /// * `S` - Scalar input convertible into [`Value`].
+    ///
+    /// # Parameters
+    ///
+    /// * `value` - Scalar value to append.
+    ///
+    /// # Returns
+    ///
+    /// `Ok(())` after appending or ignoring a same-typed unset value.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ValueError::TypeMismatch`] when `value` has a different
+    /// runtime type. The collection remains unchanged on this error.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use qubit_value::MultiValues;
+    ///
+    /// let mut values = MultiValues::from(vec![1_i32]);
+    /// values.push(2_i32).unwrap();
+    /// assert_eq!(values.get_int32s().unwrap(), &[1, 2]);
+    /// ```
+    pub fn push<S>(&mut self, value: S) -> ValueResult<()>
+    where
+        S: Into<Value>,
+    {
+        let value = value.into();
+        let expected = self.data_type();
+        let actual = value.data_type();
+        if expected != actual {
+            return Err(ValueError::TypeMismatch { expected, actual });
+        }
+        if value.is_unset() {
+            return Ok(());
+        }
+        self.push_same_type_scalar(value);
+        Ok(())
+    }
+
+    /// Appends a concrete scalar of the collection's declared element type.
+    ///
+    /// # Parameters
+    ///
+    /// * `value` - Concrete scalar of the same type as the collection.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `value` is unset or its type differs from the collection's
+    /// declared element type.
+    #[inline]
+    pub(crate) fn push_same_type_scalar(&mut self, value: Value) {
+        debug_assert_eq!(self.data_type(), value.data_type());
+        for_each_value_type!(multi_values_push_match, self, value);
     }
 
     /// Set the data type

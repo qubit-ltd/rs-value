@@ -224,7 +224,9 @@ value is unset. A type mismatch is still an error.
 
 `MultiValues::new`, `set`, and `add` accept vectors, arrays, slices, borrowed
 vectors, and borrowed string collections where the corresponding conversion is
-implemented.
+implemented. Use `push` when appending one scalar directly to a
+`MultiValues`. Use `add` when appending a collection. The scalar form of `add`
+remains available for compatibility.
 
 <!-- example:multi-values run -->
 ```rust
@@ -233,7 +235,7 @@ use qubit_value::MultiValues;
 let mut ports = MultiValues::new([8080i32, 8081, 8082]);
 assert_eq!(ports.get_int32s()?, &[8080, 8081, 8082]);
 
-ports.add(8083)?;
+ports.push(8083)?;
 ports.add(vec![8084, 8085])?;
 ports.set([9000, 9001]);
 assert_eq!(ports.len(), 2);
@@ -242,10 +244,14 @@ let first: i32 = ports.get_first()?;
 assert_eq!(first, 9000);
 ```
 
-`add` is fallible because it must reject a different element type. `set`
-replaces the entire collection and can change its element type. `Unset` and a
-concrete empty collection remain distinguishable through `is_unset()` and
-`is_empty()`.
+`push` and `add` reject a value with a different element type. `push` takes one
+scalar and appends directly to the collection storage. With spare capacity,
+this avoids a temporary one-element collection. `add` remains useful
+for collection inputs. `push` moves owned values into the collection, while
+converting a borrowed input to an owned value or growing the collection may
+allocate. `set` replaces the entire collection and can change its element
+type. `Unset` and a concrete empty collection remain distinguishable through
+`is_unset()` and `is_empty()`.
 
 #### First-item reads and source compatibility
 

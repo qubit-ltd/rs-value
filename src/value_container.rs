@@ -30,7 +30,6 @@ use crate::StrictValueRead;
 use crate::Value;
 use crate::ValueError;
 use crate::ValueResult;
-use crate::multi_values::MultiValuesRepr;
 #[cfg(feature = "converter")]
 use crate::value::ValueRef;
 use crate::value::ValueRepr;
@@ -230,27 +229,6 @@ macro_rules! value_container_pair_match {
                 $(#[$cfg])*
                 (ValueRepr::Unset(_), ValueRepr::$variant(second)) => {
                     MultiValues::$variant(vec![value_storage_into_multi!($variant, second)])
-                }
-            )+
-            _ => unreachable!(),
-        }
-    };
-}
-
-/// Pushes a same-typed scalar directly into collection storage.
-macro_rules! value_container_push_match {
-    ($collection:expr, $value:expr; $(([$($cfg:meta),*], $variant:ident, $type:ty, $data_type:expr, $materialization:ident, $json_class:ident, $number_projection:ident, $value_doc:literal, $multi_doc:literal $(, $_wire:tt)*)),+ $(,)?) => {
-        match (&mut $collection.repr, $value.repr) {
-            $(
-                $(#[$cfg])*
-                (MultiValuesRepr::$variant(values), ValueRepr::$variant(value)) => {
-                    values.push(value_storage_into_multi!($variant, value))
-                },
-            )+
-            $(
-                $(#[$cfg])*
-                (slot @ MultiValuesRepr::Unset(_), ValueRepr::$variant(value)) => {
-                    *slot = MultiValuesRepr::$variant(vec![value_storage_into_multi!($variant, value)]);
                 }
             )+
             _ => unreachable!(),
@@ -1001,9 +979,7 @@ impl ValueContainer {
                 let collection = for_each_value_type!(value_container_pair_match, current, value);
                 *self = Self::Collection(collection);
             }
-            Self::Collection(collection) => {
-                for_each_value_type!(value_container_push_match, collection, value);
-            }
+            Self::Collection(collection) => collection.push_same_type_scalar(value),
         }
     }
 }

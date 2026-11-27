@@ -210,7 +210,8 @@ assert_eq!(value.get_string()?, "8080");
 ### 构造和修改同类型集合
 
 在对应转换实现存在时，`MultiValues::new`、`set` 和 `add` 支持 vector、数组、切片、借用
-vector 以及借用字符串集合。
+vector 以及借用字符串集合。向 `MultiValues` 追加单个标量时使用 `push`，追加集合时使用
+`add`。为兼容现有调用，`add` 仍保留标量输入形式。
 
 <!-- example:multi-values run -->
 ```rust
@@ -219,7 +220,7 @@ use qubit_value::MultiValues;
 let mut ports = MultiValues::new([8080i32, 8081, 8082]);
 assert_eq!(ports.get_int32s()?, &[8080, 8081, 8082]);
 
-ports.add(8083)?;
+ports.push(8083)?;
 ports.add(vec![8084, 8085])?;
 ports.set([9000, 9001]);
 assert_eq!(ports.len(), 2);
@@ -228,8 +229,10 @@ let first: i32 = ports.get_first()?;
 assert_eq!(first, 9000);
 ```
 
-`add` 必须检查元素类型是否一致，因此会失败；`set` 替换整个集合，也可以改变元素类型。
-通过 `is_unset()` 和 `is_empty()` 可以区分未设置集合和具体空集合。
+`push` 和 `add` 都会检查元素类型是否一致。`push` 接收一个标量并直接追加到集合存储中。
+集合尚有容量时不需要临时的一元素集合。`add` 适用于集合输入，并继续兼容标量输入。`push`
+会移动已拥有的值。借用输入转换为拥有值或集合扩容时仍可能分配。`set` 替换整个集合，也可以
+改变元素类型。通过 `is_unset()` 和 `is_empty()` 可以区分未设置集合和具体空集合。
 
 #### 首项读取与源码兼容性
 
