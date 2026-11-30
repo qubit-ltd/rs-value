@@ -10,5 +10,6 @@
 
 pub(crate) mod allocation_support;
 mod finite_float_tests;
+mod scalar_append_allocation_tests;
 #[cfg(feature = "json")]
 mod wire_api_tests;
