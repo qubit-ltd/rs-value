@@ -83,4 +83,6 @@ mod wire {
         mod duration_payload_tests;
     }
 }
+#[cfg(feature = "time")]
+mod temporal_contract_tests;
 mod wire_tests;
