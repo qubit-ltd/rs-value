@@ -42,6 +42,8 @@ use time::Month;
 use time::PrimitiveDateTime;
 #[cfg(feature = "time")]
 use time::Time;
+#[cfg(feature = "time")]
+use time::UtcDateTime;
 #[cfg(feature = "url")]
 use url::Url;
 
@@ -582,6 +584,134 @@ fn test_value_wire_v1_collection_golden_round_trips_all_types() {
         assert_eq!(to_value(&dto).unwrap(), expected);
         let restored = decode_value_wire_value(expected).unwrap();
         assert_eq!(ValueContainer::from(restored), ValueContainer::Collection(values),);
+    }
+}
+
+/// Frozen Chrono V1 fractional samples from pre-migration source
+/// `709fb740044d326f77a58b2db4b9ccaf77910ff4`. Chrono's `%.f` used 3, 6,
+/// or 9 fractional digits; the initial `time` migration trimmed trailing
+/// zeroes. Both remain readable, while re-encoding uses the frozen spelling.
+#[cfg(feature = "time")]
+#[test]
+fn test_temporal_v1_accepts_frozen_and_initial_time_samples() {
+    let cases = [
+        ("12:34:56.120", "12:34:56.12", "time"),
+        ("12:34:56.123400", "12:34:56.1234", "time"),
+        ("12:34:56.123456780", "12:34:56.12345678", "time"),
+        ("12:34:56.123456789", "12:34:56.123456789", "time"),
+        ("2024-02-29T12:34:56.120", "2024-02-29T12:34:56.12", "datetime"),
+        (
+            "2024-02-29T12:34:56.123400",
+            "2024-02-29T12:34:56.1234",
+            "datetime",
+        ),
+        (
+            "2024-02-29T12:34:56.123456780",
+            "2024-02-29T12:34:56.12345678",
+            "datetime",
+        ),
+        (
+            "2024-02-29T12:34:56.123456789",
+            "2024-02-29T12:34:56.123456789",
+            "datetime",
+        ),
+        (
+            "2024-02-29T12:34:56.120Z",
+            "2024-02-29T12:34:56.12Z",
+            "instant",
+        ),
+        (
+            "2024-02-29T12:34:56.123400Z",
+            "2024-02-29T12:34:56.1234Z",
+            "instant",
+        ),
+        (
+            "2024-02-29T12:34:56.123456780Z",
+            "2024-02-29T12:34:56.12345678Z",
+            "instant",
+        ),
+        (
+            "2024-02-29T12:34:56.123456789Z",
+            "2024-02-29T12:34:56.123456789Z",
+            "instant",
+        ),
+    ];
+
+    for (historical, initial, tag) in cases {
+        for input in [historical, initial] {
+            let wire = format!(
+                r#"{{"version":1,"value":{{"scalar":{{"{tag}":"{input}"}}}}}}"#
+            );
+            let decoded = decode_value_wire_str(&wire).expect("both V1 spellings should decode");
+            let encoded = to_string(&decoded).expect("decoded V1 value should serialize");
+            let expected = format!(
+                r#"{{"version":1,"value":{{"scalar":{{"{tag}":"{historical}"}}}}}}"#
+            );
+            assert_eq!(encoded, expected);
+
+            let wire = format!(
+                r#"{{"version":1,"value":{{"collection":{{"{tag}":["{input}"]}}}}}}"#
+            );
+            let decoded = decode_value_wire_str(&wire).expect("both V1 list spellings should decode");
+            let encoded = to_string(&decoded).expect("decoded V1 list should serialize");
+            let expected = format!(
+                r#"{{"version":1,"value":{{"collection":{{"{tag}":["{historical}"]}}}}}}"#
+            );
+            assert_eq!(encoded, expected);
+        }
+    }
+}
+
+#[cfg(feature = "time")]
+#[test]
+fn test_temporal_v1_historical_fraction_format_reaches_owned_and_borrowed_routes() {
+    let date = Date::from_calendar_date(2024, Month::February, 29).unwrap();
+    let time = Time::from_hms_nano(12, 34, 56, 120_000_000).unwrap();
+    let datetime = PrimitiveDateTime::new(date, time);
+    let instant = UtcDateTime::parse(
+        "2024-02-29T12:34:56.120Z",
+        &time::format_description::well_known::Rfc3339,
+    )
+    .unwrap();
+    let cases = [
+        (Value::Date(date), "date", "2024-02-29"),
+        (Value::Time(time), "time", "12:34:56.120"),
+        (Value::DateTime(datetime), "datetime", "2024-02-29T12:34:56.120"),
+        (Value::Instant(instant), "instant", "2024-02-29T12:34:56.120Z"),
+    ];
+
+    for (value, tag, payload) in cases {
+        let expected = scalar_wire(tag, json!(payload));
+        let owned = ValueWireV1::try_from(value.clone()).expect("owned wire should validate");
+        assert_eq!(to_value(&owned).unwrap(), expected);
+        let payload_ref = ValueWirePayloadRefV1::from_value(&value).unwrap();
+        assert_eq!(to_value(&payload_ref).unwrap(), expected["value"]);
+        let wire_ref = qubit_value::ValueWireRefV1::from_value(&value).unwrap();
+        assert_eq!(to_value(&wire_ref).unwrap(), expected);
+
+        let values = MultiValues::from(value);
+        let collection_expected = collection_wire(tag, json!([payload]));
+        let owned = ValueWireV1::try_from(values.clone()).unwrap();
+        assert_eq!(to_value(&owned).unwrap(), collection_expected);
+        let payload_ref = ValueWirePayloadRefV1::from_values(&values).unwrap();
+        assert_eq!(to_value(&payload_ref).unwrap(), collection_expected["value"]);
+        let wire_ref = qubit_value::ValueWireRefV1::from_values(&values).unwrap();
+        assert_eq!(to_value(&wire_ref).unwrap(), collection_expected);
+    }
+}
+
+#[cfg(feature = "time")]
+#[test]
+fn test_temporal_v1_rejects_leap_seconds_and_expanded_years() {
+    for input in [
+        r#"{"version":1,"value":{"scalar":{"time":"12:34:60"}}}"#,
+        r#"{"version":1,"value":{"scalar":{"datetime":"2024-02-29T12:34:60"}}}"#,
+        r#"{"version":1,"value":{"scalar":{"instant":"2024-02-29T12:34:60Z"}}}"#,
+        r#"{"version":1,"value":{"scalar":{"date":"+10000-01-01"}}}"#,
+        r#"{"version":1,"value":{"scalar":{"datetime":"+10000-01-01T00:00:00"}}}"#,
+        r#"{"version":1,"value":{"scalar":{"instant":"+10000-01-01T00:00:00Z"}}}"#,
+    ] {
+        assert!(decode_value_wire_str(input).is_err(), "accepted invalid sample: {input}");
     }
 }
 

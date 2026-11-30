@@ -153,7 +153,7 @@ where
 /// # Errors
 ///
 /// Returns `D::Error` for deserialization, parsing, or non-canonical text.
-#[cfg(any(feature = "time", feature = "url"))]
+#[cfg(feature = "url")]
 fn deserialize_canonical<'de, D, T, P, F>(deserializer: D, parse: P, format: F) -> Result<T, D::Error>
 where
     D: Deserializer<'de>,
@@ -163,6 +163,29 @@ where
     let input = String::deserialize(deserializer)?;
     let value = parse(&input).map_err(D::Error::custom)?;
     if format(&value) != input {
+        return Err(D::Error::custom("non-canonical V1 string payload"));
+    }
+    Ok(value)
+}
+
+/// Deserializes a temporal scalar accepted in either frozen V1 or initial
+/// `time` migration spelling.
+#[cfg(feature = "time")]
+fn deserialize_temporal<'de, D, T, P, F, G>(
+    deserializer: D,
+    parse: P,
+    historical: F,
+    initial: G,
+) -> Result<T, D::Error>
+where
+    D: Deserializer<'de>,
+    P: FnOnce(&str) -> Result<T, String>,
+    F: Fn(&T) -> String,
+    G: Fn(&T) -> String,
+{
+    let input = String::deserialize(deserializer)?;
+    let value = parse(&input).map_err(D::Error::custom)?;
+    if historical(&value) != input && initial(&value) != input {
         return Err(D::Error::custom("non-canonical V1 string payload"));
     }
     Ok(value)
@@ -221,7 +244,7 @@ where
 /// # Errors
 ///
 /// Returns `D::Error` for deserialization, parsing, or non-canonical text.
-#[cfg(any(feature = "time", feature = "url"))]
+#[cfg(feature = "url")]
 fn deserialize_canonical_vec<'de, D, T, P, F>(deserializer: D, parse: P, format: F) -> Result<Vec<T>, D::Error>
 where
     D: Deserializer<'de>,
@@ -238,10 +261,35 @@ where
     .deserialize(deserializer)
 }
 
+/// Deserializes temporal collections accepted in either frozen V1 or initial
+/// `time` migration spelling.
+#[cfg(feature = "time")]
+fn deserialize_temporal_vec<'de, D, T, P, F, G>(
+    deserializer: D,
+    parse: P,
+    historical: F,
+    initial: G,
+) -> Result<Vec<T>, D::Error>
+where
+    D: Deserializer<'de>,
+    P: Fn(&str) -> Result<T, String>,
+    F: Fn(&T) -> String,
+    G: Fn(&T) -> String,
+{
+    ValidatedSequenceVisitor::<String, T, _>::new(|input: String| {
+        let value = parse(&input)?;
+        if historical(&value) != input && initial(&value) != input {
+            return Err("non-canonical V1 string payload".to_owned());
+        }
+        Ok(value)
+    })
+    .deserialize(deserializer)
+}
+
 /// Defines canonical scalar and vector wire adapters for one time type.
 #[cfg(feature = "time")]
 macro_rules! define_time_wire {
-    ($scalar:ident, $vector:ident, [$($import:path),+], $type:ty, $parse:expr, $format:expr $(, $validation_error:path => $validate:expr)?) => {
+    ($scalar:ident, $vector:ident, [$($import:path),+], $type:ty, $parse:expr, $format:expr, $initial_format:expr $(, $validation_error:path => $validate:expr)?) => {
         /// Canonical scalar wire adapter generated for one time type.
         pub(crate) mod $scalar {
             $(use $import;)+
@@ -302,7 +350,7 @@ macro_rules! define_time_wire {
             where
                 D: Deserializer<'de>,
             {
-                super::deserialize_canonical(deserializer, $parse, $format)
+                super::deserialize_temporal(deserializer, $parse, $format, $initial_format)
             }
         }
 
@@ -367,7 +415,7 @@ macro_rules! define_time_wire {
             where
                 D: Deserializer<'de>,
             {
-                super::deserialize_canonical_vec(deserializer, $parse, $format)
+                super::deserialize_temporal_vec(deserializer, $parse, $format, $initial_format)
             }
         }
     };
@@ -381,6 +429,9 @@ define_time_wire!(
     Date,
     |input| Date::parse(input, &::time::macros::format_description!("[year]-[month]-[day]"))
         .map_err(|error| error.to_string()),
+    |value: &Date| value
+        .format(&::time::macros::format_description!("[year]-[month]-[day]"))
+        .unwrap(),
     |value: &Date| value
         .format(&::time::macros::format_description!("[year]-[month]-[day]"))
         .unwrap()
@@ -397,7 +448,8 @@ define_time_wire!(
         &::time::macros::format_description!("[hour padding:zero]:[minute]:[second][optional [.[subsecond]]]")
     )
     .map_err(|error| error.to_string()),
-    |value: &Time| super::format_wire_time(value)
+    |value: &Time| super::format_wire_time(value),
+    |value: &Time| super::format_wire_time_initial(value)
 );
 
 #[cfg(feature = "time")]
@@ -413,7 +465,8 @@ define_time_wire!(
         )
     )
     .map_err(|error| error.to_string()),
-    |value: &PrimitiveDateTime| super::format_wire_datetime(value)
+    |value: &PrimitiveDateTime| super::format_wire_datetime(value),
+    |value: &PrimitiveDateTime| super::format_wire_datetime_initial(value)
 );
 
 /// Formats a time payload using the Wire V1 canonical representation.
@@ -423,6 +476,15 @@ define_time_wire!(
 /// * `value` - Time value to format.
 #[cfg(feature = "time")]
 pub(crate) fn format_wire_time(value: &::time::Time) -> String {
+    let base = value
+        .format(&::time::macros::format_description!("[hour padding:zero]:[minute]:[second]"))
+        .unwrap();
+    format_historical_fraction(base, value.nanosecond())
+}
+
+/// Formats time using the spelling emitted by the initial `time` migration.
+#[cfg(feature = "time")]
+fn format_wire_time_initial(value: &::time::Time) -> String {
     if value.nanosecond() == 0 {
         value
             .format(&::time::macros::format_description!(
@@ -438,6 +500,19 @@ pub(crate) fn format_wire_time(value: &::time::Time) -> String {
     }
 }
 
+#[cfg(feature = "time")]
+fn format_historical_fraction(base: String, nanosecond: u32) -> String {
+    if nanosecond == 0 {
+        base
+    } else if nanosecond % 1_000_000 == 0 {
+        format!("{base}.{:.3}", nanosecond / 1_000_000)
+    } else if nanosecond % 1_000 == 0 {
+        format!("{base}.{:.6}", nanosecond / 1_000)
+    } else {
+        format!("{base}.{nanosecond:09}")
+    }
+}
+
 /// Formats a local date-time payload using the Wire V1 canonical
 /// representation.
 ///
@@ -446,6 +521,18 @@ pub(crate) fn format_wire_time(value: &::time::Time) -> String {
 /// * `value` - Local date-time value to format.
 #[cfg(feature = "time")]
 pub(crate) fn format_wire_datetime(value: &::time::PrimitiveDateTime) -> String {
+    let base = value
+        .format(&::time::macros::format_description!(
+            "[year]-[month]-[day]T[hour padding:zero]:[minute]:[second]"
+        ))
+        .unwrap();
+    format_historical_fraction(base, value.nanosecond())
+}
+
+/// Formats local date-time using the spelling emitted by the initial `time`
+/// migration.
+#[cfg(feature = "time")]
+fn format_wire_datetime_initial(value: &::time::PrimitiveDateTime) -> String {
     if value.nanosecond() == 0 {
         value
             .format(&::time::macros::format_description!(
@@ -468,7 +555,19 @@ pub(crate) fn format_wire_datetime(value: &::time::PrimitiveDateTime) -> String 
 /// * `value` - UTC instant value to format.
 #[cfg(feature = "time")]
 pub(crate) fn format_wire_instant(value: &::time::UtcDateTime) -> String {
-    value.format(&::time::format_description::well_known::Rfc3339).unwrap()
+    format!(
+        "{}Z",
+        format_wire_datetime(&::time::PrimitiveDateTime::new(value.date(), value.time()))
+    )
+}
+
+/// Formats an instant using the spelling emitted by the initial `time`
+/// migration.
+#[cfg(feature = "time")]
+fn format_wire_instant_initial(value: &::time::UtcDateTime) -> String {
+    value
+        .format(&::time::format_description::well_known::Rfc3339)
+        .unwrap()
 }
 
 #[cfg(feature = "time")]
@@ -479,6 +578,7 @@ define_time_wire!(
     UtcDateTime,
     |input| UtcDateTime::parse(input, &Rfc3339).map_err(|error| error.to_string()),
     |value: &UtcDateTime| super::format_wire_instant(value),
+    |value: &UtcDateTime| super::format_wire_instant_initial(value),
     serde::ser::Error => |value: &UtcDateTime| {
         crate::wire::validate_instant_year(value.year())
     }
