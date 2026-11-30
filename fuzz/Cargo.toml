@@ -15,7 +15,7 @@ cargo-fuzz = true
 [dependencies]
 libfuzzer-sys = "^0.4"
 qubit-budget = { version = "^0.10", features = ["json"] }
-qubit-datatype = { version = "^0.16", path = "../../rs-datatype", features = ["json"] }
+qubit-datatype = { version = "^0.16", path = "../../rs-datatype", features = ["converter", "json"] }
 qubit-json = { version = "^0.12" }
 qubit-value = { "features" = ["all"], version = "^0.14", path = "../" }
 serde_json = { version = "^1.0", features = ["float_roundtrip"] }
@@ -23,31 +23,3 @@ bigdecimal = "^0.4"
 time = { version = "^0.3", default-features = false, features = ["std", "serde", "formatting", "parsing", "macros"] }
 num-bigint = "^0.4"
 url = "^2.5"
-
-[[bin]]
-name = "bounded_value_wire_v1"
-path = "fuzz_targets/bounded_value_wire_v1.rs"
-test = false
-doc = false
-bench = false
-
-[[bin]]
-name = "structured_value_wire_v1"
-path = "fuzz_targets/structured_value_wire_v1.rs"
-test = false
-doc = false
-bench = false
-
-[[bin]]
-name = "preflight_soundness"
-path = "fuzz_targets/preflight_soundness.rs"
-test = false
-doc = false
-bench = false
-
-[[bin]]
-name = "natural_json_projection"
-path = "fuzz_targets/natural_json_projection.rs"
-test = false
-doc = false
-bench = false

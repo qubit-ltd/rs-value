@@ -32,7 +32,7 @@ const PROFILES: &[Profile] = &[
     Profile {
         id: "quick-start",
         examples: [("README.md", "quick-start"), ("README.zh_CN.md", "quick-start")],
-        dependencies: &["qubit-value|0.14|converter|false", "qubit-datatype|0.16||false"],
+        dependencies: &["qubit-value|0.14|converter|false", "qubit-datatype|^0.16||false"],
     },
     Profile {
         id: "conversion",
@@ -42,7 +42,7 @@ const PROFILES: &[Profile] = &[
         ],
         dependencies: &[
             "qubit-value|0.14|converter|false",
-            "qubit-datatype|0.16|converter|false",
+            "qubit-datatype|^0.16|converter|false",
         ],
     },
     Profile {
@@ -51,7 +51,7 @@ const PROFILES: &[Profile] = &[
             ("doc/user_guide.md", "natural-json"),
             ("doc/user_guide.zh_CN.md", "natural-json"),
         ],
-        dependencies: &["qubit-value|0.14|natural-json|false", "qubit-datatype|0.16||false"],
+        dependencies: &["qubit-value|0.14|natural-json|false", "qubit-datatype|^0.16||false"],
     },
     Profile {
         id: "redacted-output",
@@ -544,7 +544,7 @@ mod tests {
         let profile = super::Profile {
             id: "quick-start",
             examples: [("README.md", "quick-start"), ("README.zh_CN.md", "quick-start")],
-            dependencies: &["qubit-value|0.14|converter|false", "qubit-datatype|0.16||false"],
+            dependencies: &["qubit-value|0.14|converter|false", "qubit-datatype|^0.16||false"],
         };
         let result = super::profile_declarations(std::path::Path::new(env!("CARGO_MANIFEST_DIR")), &profile);
         assert!(result.is_ok(), "{result:?}");
