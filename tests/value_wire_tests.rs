@@ -600,11 +600,7 @@ fn test_temporal_v1_accepts_frozen_and_initial_time_samples() {
         ("12:34:56.123456780", "12:34:56.12345678", "time"),
         ("12:34:56.123456789", "12:34:56.123456789", "time"),
         ("2024-02-29T12:34:56.120", "2024-02-29T12:34:56.12", "datetime"),
-        (
-            "2024-02-29T12:34:56.123400",
-            "2024-02-29T12:34:56.1234",
-            "datetime",
-        ),
+        ("2024-02-29T12:34:56.123400", "2024-02-29T12:34:56.1234", "datetime"),
         (
             "2024-02-29T12:34:56.123456780",
             "2024-02-29T12:34:56.12345678",
@@ -615,16 +611,8 @@ fn test_temporal_v1_accepts_frozen_and_initial_time_samples() {
             "2024-02-29T12:34:56.123456789",
             "datetime",
         ),
-        (
-            "2024-02-29T12:34:56.120Z",
-            "2024-02-29T12:34:56.12Z",
-            "instant",
-        ),
-        (
-            "2024-02-29T12:34:56.123400Z",
-            "2024-02-29T12:34:56.1234Z",
-            "instant",
-        ),
+        ("2024-02-29T12:34:56.120Z", "2024-02-29T12:34:56.12Z", "instant"),
+        ("2024-02-29T12:34:56.123400Z", "2024-02-29T12:34:56.1234Z", "instant"),
         (
             "2024-02-29T12:34:56.123456780Z",
             "2024-02-29T12:34:56.12345678Z",
@@ -639,24 +627,16 @@ fn test_temporal_v1_accepts_frozen_and_initial_time_samples() {
 
     for (historical, initial, tag) in cases {
         for input in [historical, initial] {
-            let wire = format!(
-                r#"{{"version":1,"value":{{"scalar":{{"{tag}":"{input}"}}}}}}"#
-            );
+            let wire = format!(r#"{{"version":1,"value":{{"scalar":{{"{tag}":"{input}"}}}}}}"#);
             let decoded = decode_value_wire_str(&wire).expect("both V1 spellings should decode");
             let encoded = to_string(&decoded).expect("decoded V1 value should serialize");
-            let expected = format!(
-                r#"{{"version":1,"value":{{"scalar":{{"{tag}":"{historical}"}}}}}}"#
-            );
+            let expected = format!(r#"{{"version":1,"value":{{"scalar":{{"{tag}":"{historical}"}}}}}}"#);
             assert_eq!(encoded, expected);
 
-            let wire = format!(
-                r#"{{"version":1,"value":{{"collection":{{"{tag}":["{input}"]}}}}}}"#
-            );
+            let wire = format!(r#"{{"version":1,"value":{{"collection":{{"{tag}":["{input}"]}}}}}}"#);
             let decoded = decode_value_wire_str(&wire).expect("both V1 list spellings should decode");
             let encoded = to_string(&decoded).expect("decoded V1 list should serialize");
-            let expected = format!(
-                r#"{{"version":1,"value":{{"collection":{{"{tag}":["{historical}"]}}}}}}"#
-            );
+            let expected = format!(r#"{{"version":1,"value":{{"collection":{{"{tag}":["{historical}"]}}}}}}"#);
             assert_eq!(encoded, expected);
         }
     }
@@ -711,7 +691,10 @@ fn test_temporal_v1_rejects_leap_seconds_and_expanded_years() {
         r#"{"version":1,"value":{"scalar":{"datetime":"+10000-01-01T00:00:00"}}}"#,
         r#"{"version":1,"value":{"scalar":{"instant":"+10000-01-01T00:00:00Z"}}}"#,
     ] {
-        assert!(decode_value_wire_str(input).is_err(), "accepted invalid sample: {input}");
+        assert!(
+            decode_value_wire_str(input).is_err(),
+            "accepted invalid sample: {input}"
+        );
     }
 }
 

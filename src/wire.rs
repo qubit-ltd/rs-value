@@ -170,13 +170,31 @@ where
 
 /// Deserializes a temporal scalar accepted in either frozen V1 or initial
 /// `time` migration spelling.
+///
+/// # Type Parameters
+///
+/// * `T` - Parsed temporal value.
+/// * `P` - Parser for the input text.
+/// * `F` - Formatter for the historical V1 spelling.
+/// * `G` - Formatter for the initial migration spelling.
+///
+/// # Parameters
+///
+/// * `deserializer` - Source of the temporal string.
+/// * `parse` - Parses the input into `T`.
+/// * `historical` - Formats `T` using the historical V1 spelling.
+/// * `initial` - Formats `T` using the initial migration spelling.
+///
+/// # Returns
+///
+/// The parsed temporal value when the input matches either accepted spelling.
+///
+/// # Errors
+///
+/// Returns `D::Error` when deserialization or parsing fails, or neither
+/// formatter reproduces the input text.
 #[cfg(feature = "time")]
-fn deserialize_temporal<'de, D, T, P, F, G>(
-    deserializer: D,
-    parse: P,
-    historical: F,
-    initial: G,
-) -> Result<T, D::Error>
+fn deserialize_temporal<'de, D, T, P, F, G>(deserializer: D, parse: P, historical: F, initial: G) -> Result<T, D::Error>
 where
     D: Deserializer<'de>,
     P: FnOnce(&str) -> Result<T, String>,
@@ -263,6 +281,29 @@ where
 
 /// Deserializes temporal collections accepted in either frozen V1 or initial
 /// `time` migration spelling.
+///
+/// # Type Parameters
+///
+/// * `T` - Parsed temporal value.
+/// * `P` - Parser for each input string.
+/// * `F` - Formatter for the historical V1 spelling.
+/// * `G` - Formatter for the initial migration spelling.
+///
+/// # Parameters
+///
+/// * `deserializer` - Source of the temporal string sequence.
+/// * `parse` - Parses each input into `T`.
+/// * `historical` - Formats `T` using the historical V1 spelling.
+/// * `initial` - Formats `T` using the initial migration spelling.
+///
+/// # Returns
+///
+/// The parsed temporal values when each input matches either accepted spelling.
+///
+/// # Errors
+///
+/// Returns `D::Error` when deserialization or parsing fails, or an input
+/// matches neither formatter.
 #[cfg(feature = "time")]
 fn deserialize_temporal_vec<'de, D, T, P, F, G>(
     deserializer: D,
@@ -477,12 +518,22 @@ define_time_wire!(
 #[cfg(feature = "time")]
 pub(crate) fn format_wire_time(value: &::time::Time) -> String {
     let base = value
-        .format(&::time::macros::format_description!("[hour padding:zero]:[minute]:[second]"))
+        .format(&::time::macros::format_description!(
+            "[hour padding:zero]:[minute]:[second]"
+        ))
         .unwrap();
     format_historical_fraction(base, value.nanosecond())
 }
 
 /// Formats time using the spelling emitted by the initial `time` migration.
+///
+/// # Parameters
+///
+/// * `value` - Time value to format.
+///
+/// # Returns
+///
+/// The fractional-second spelling emitted by the initial migration.
 #[cfg(feature = "time")]
 fn format_wire_time_initial(value: &::time::Time) -> String {
     if value.nanosecond() == 0 {
@@ -500,13 +551,24 @@ fn format_wire_time_initial(value: &::time::Time) -> String {
     }
 }
 
+/// Formats the historical fractional-second spelling for a temporal value.
+///
+/// # Parameters
+///
+/// * `base` - Formatted date or time prefix without a fractional second.
+/// * `nanosecond` - Fractional-second value in nanoseconds.
+///
+/// # Returns
+///
+/// The base string with the historical fractional-second spelling appended
+/// when the value is nonzero.
 #[cfg(feature = "time")]
 fn format_historical_fraction(base: String, nanosecond: u32) -> String {
     if nanosecond == 0 {
         base
-    } else if nanosecond % 1_000_000 == 0 {
+    } else if nanosecond.is_multiple_of(1_000_000) {
         format!("{base}.{:.3}", nanosecond / 1_000_000)
-    } else if nanosecond % 1_000 == 0 {
+    } else if nanosecond.is_multiple_of(1_000) {
         format!("{base}.{:.6}", nanosecond / 1_000)
     } else {
         format!("{base}.{nanosecond:09}")
@@ -530,6 +592,15 @@ pub(crate) fn format_wire_datetime(value: &::time::PrimitiveDateTime) -> String 
 }
 
 /// Formats local date-time using the spelling emitted by the initial `time`
+/// migration.
+///
+/// # Parameters
+///
+/// * `value` - Local date-time value to format.
+///
+/// # Returns
+///
+/// The local date-time in the fractional-second spelling emitted by the initial
 /// migration.
 #[cfg(feature = "time")]
 fn format_wire_datetime_initial(value: &::time::PrimitiveDateTime) -> String {
@@ -563,11 +634,17 @@ pub(crate) fn format_wire_instant(value: &::time::UtcDateTime) -> String {
 
 /// Formats an instant using the spelling emitted by the initial `time`
 /// migration.
+///
+/// # Parameters
+///
+/// * `value` - UTC instant value to format.
+///
+/// # Returns
+///
+/// The instant in the RFC 3339 spelling emitted by the initial migration.
 #[cfg(feature = "time")]
 fn format_wire_instant_initial(value: &::time::UtcDateTime) -> String {
-    value
-        .format(&::time::format_description::well_known::Rfc3339)
-        .unwrap()
+    value.format(&::time::format_description::well_known::Rfc3339).unwrap()
 }
 
 #[cfg(feature = "time")]
