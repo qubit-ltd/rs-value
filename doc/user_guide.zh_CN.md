@@ -105,7 +105,7 @@ feature 选择、错误以及序列化边界，并给出完整的往返示例。
 ```toml
 [dependencies]
 qubit-value = { version = "0.14", default-features = false, features = ["converter"] }
-qubit-datatype = { version = "0.16", default-features = false, features = ["converter"] }
+qubit-datatype = { version = "^0.16", default-features = false, features = ["converter"] }
 ```
 
 要运行本手册中的全部示例，请添加以下依赖。实战场景本身只需要启用 `converter` 的
@@ -114,7 +114,7 @@ qubit-datatype = { version = "0.16", default-features = false, features = ["conv
 ```toml
 [dependencies]
 qubit-value = { version = "0.14", features = ["all"] }
-qubit-datatype = { version = "0.16", default-features = false, features = ["converter"] }
+qubit-datatype = { version = "^0.16", default-features = false, features = ["converter"] }
 bigdecimal = "0.4"
 qubit-budget = { version = "0.10", features = ["json"] }
 qubit-json = "0.12"
@@ -683,7 +683,7 @@ assert_eq!(restored.data_type(), qubit_datatype::DataType::UInt64);
 ```toml
 [dependencies]
 qubit-value = { version = "0.14", default-features = false, features = ["natural-json"] }
-qubit-datatype = { version = "0.16", default-features = false }
+qubit-datatype = { version = "^0.16", default-features = false }
 ```
 
 `natural-json` 是 `converter` + `json` 的便捷组合。为兼容现有调用者，显式启用这两个

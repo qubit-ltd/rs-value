@@ -108,7 +108,7 @@ Add the core crate and its type vocabulary to `Cargo.toml`:
 ```toml
 [dependencies]
 qubit-value = { version = "0.14", default-features = false, features = ["converter"] }
-qubit-datatype = { version = "0.16", default-features = false }
+qubit-datatype = { version = "^0.16", default-features = false }
 ```
 
 The quick-start example uses `Value::to`, so it enables `converter`. The

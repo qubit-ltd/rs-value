@@ -113,7 +113,7 @@ The conversion example needs only these direct dependencies:
 ```toml
 [dependencies]
 qubit-value = { version = "0.14", default-features = false, features = ["converter"] }
-qubit-datatype = { version = "0.16", default-features = false, features = ["converter"] }
+qubit-datatype = { version = "^0.16", default-features = false, features = ["converter"] }
 ```
 
 Use the following dependencies to run every example in this guide. The scenario
@@ -123,7 +123,7 @@ additional crates support the Wire and embedded-document sections.
 ```toml
 [dependencies]
 qubit-value = { version = "0.14", features = ["all"] }
-qubit-datatype = { version = "0.16", default-features = false, features = ["converter"] }
+qubit-datatype = { version = "^0.16", default-features = false, features = ["converter"] }
 bigdecimal = "0.4"
 qubit-budget = { version = "0.10", features = ["json"] }
 qubit-json = "0.12"
@@ -782,7 +782,7 @@ The natural JSON example needs these direct dependencies:
 ```toml
 [dependencies]
 qubit-value = { version = "0.14", default-features = false, features = ["natural-json"] }
-qubit-datatype = { version = "0.16", default-features = false }
+qubit-datatype = { version = "^0.16", default-features = false }
 ```
 
 `natural-json` is a convenience alias for `converter` + `json`. Enabling both
