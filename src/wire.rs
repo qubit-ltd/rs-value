@@ -170,6 +170,24 @@ where
 
 /// Deserializes a time payload from its historical canonical or migration
 /// spelling.
+///
+/// # Type Parameters
+///
+/// * `D` - Deserializer type.
+/// * `T` - Parsed time value type.
+/// * `P` - Parser for the time payload.
+/// * `C` - Predicate that recognizes supported canonical spellings.
+///
+/// # Parameters
+///
+/// * `deserializer` - Source of the serialized time payload.
+/// * `parse` - Parses the payload into a time value.
+/// * `is_canonical` - Checks whether the input uses a supported spelling for
+///   the parsed value.
+///
+/// # Returns
+///
+/// The parsed value when the input uses a supported spelling.
 #[cfg(feature = "time")]
 fn deserialize_compatible_time<'de, D, T, P, C>(deserializer: D, parse: P, is_canonical: C) -> Result<T, D::Error>
 where
@@ -187,6 +205,24 @@ where
 
 /// Deserializes a time collection from explicitly supported canonical
 /// spellings while retaining the common sequence checks.
+///
+/// # Type Parameters
+///
+/// * `D` - Deserializer type.
+/// * `T` - Parsed time value type.
+/// * `P` - Parser for each time payload.
+/// * `C` - Predicate that recognizes supported canonical spellings.
+///
+/// # Parameters
+///
+/// * `deserializer` - Source of the serialized time collection.
+/// * `parse` - Parses each payload into a time value.
+/// * `is_canonical` - Checks whether each input uses a supported spelling for
+///   its parsed value.
+///
+/// # Returns
+///
+/// The parsed values when every input uses a supported spelling.
 #[cfg(feature = "time")]
 fn deserialize_compatible_time_vec<'de, D, T, P, C>(
     deserializer: D,
@@ -481,13 +517,13 @@ pub(crate) fn format_wire_time(value: &::time::Time) -> String {
                 "[hour padding:zero]:[minute]:[second]"
             ))
             .unwrap()
-    } else if value.nanosecond() % 1_000_000 == 0 {
+    } else if value.nanosecond().is_multiple_of(1_000_000) {
         value
             .format(&::time::macros::format_description!(
                 "[hour padding:zero]:[minute]:[second].[subsecond digits:3]"
             ))
             .unwrap()
-    } else if value.nanosecond() % 1_000 == 0 {
+    } else if value.nanosecond().is_multiple_of(1_000) {
         value
             .format(&::time::macros::format_description!(
                 "[hour padding:zero]:[minute]:[second].[subsecond digits:6]"
@@ -504,6 +540,14 @@ pub(crate) fn format_wire_time(value: &::time::Time) -> String {
 
 /// Formats a time payload using the short spelling emitted by the first
 /// `time` based V1 encoder, retained for migration reads.
+///
+/// # Parameters
+///
+/// * `value` - Time value to format.
+///
+/// # Returns
+///
+/// The historical short time spelling.
 #[cfg(feature = "time")]
 fn format_wire_time_current(value: &::time::Time) -> String {
     if value.nanosecond() == 0 {
@@ -535,13 +579,13 @@ pub(crate) fn format_wire_datetime(value: &::time::PrimitiveDateTime) -> String 
                 "[year]-[month]-[day]T[hour padding:zero]:[minute]:[second]"
             ))
             .unwrap()
-    } else if value.nanosecond() % 1_000_000 == 0 {
+    } else if value.nanosecond().is_multiple_of(1_000_000) {
         value
             .format(&::time::macros::format_description!(
                 "[year]-[month]-[day]T[hour padding:zero]:[minute]:[second].[subsecond digits:3]"
             ))
             .unwrap()
-    } else if value.nanosecond() % 1_000 == 0 {
+    } else if value.nanosecond().is_multiple_of(1_000) {
         value
             .format(&::time::macros::format_description!(
                 "[year]-[month]-[day]T[hour padding:zero]:[minute]:[second].[subsecond digits:6]"
@@ -558,6 +602,14 @@ pub(crate) fn format_wire_datetime(value: &::time::PrimitiveDateTime) -> String 
 
 /// Formats a local date-time using the short spelling emitted by the first
 /// `time` based V1 encoder, retained for migration reads.
+///
+/// # Parameters
+///
+/// * `value` - Local date-time value to format.
+///
+/// # Returns
+///
+/// The historical short local date-time spelling.
 #[cfg(feature = "time")]
 fn format_wire_datetime_current(value: &::time::PrimitiveDateTime) -> String {
     if value.nanosecond() == 0 {

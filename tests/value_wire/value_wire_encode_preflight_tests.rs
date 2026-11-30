@@ -46,6 +46,7 @@ use serde_json::json;
 use time::Date;
 #[cfg(feature = "time")]
 use time::Month;
+#[cfg(feature = "time")]
 use time::PrimitiveDateTime;
 #[cfg(feature = "time")]
 use time::Time;

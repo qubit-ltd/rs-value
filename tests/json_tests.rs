@@ -58,7 +58,9 @@ use serde_json::to_string;
 #[cfg(all(feature = "converter", feature = "json", feature = "time"))]
 use time::Date;
 #[cfg(all(feature = "converter", feature = "json", feature = "time"))]
+#[cfg(feature = "time")]
 use time::Month;
+#[cfg(feature = "time")]
 use time::PrimitiveDateTime;
 #[cfg(all(feature = "converter", feature = "json", feature = "time"))]
 use time::Time;
