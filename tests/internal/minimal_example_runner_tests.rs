@@ -233,8 +233,7 @@ fn check_consumer(
     let bin = format!("{}_{}", profile.replace('-', "_"), language_suffix(document));
     let fixture = temp_root.join(profile).join(language_suffix(document));
     fs::create_dir_all(fixture.join("src/bin")).map_err(|error| error.to_string())?;
-    let value_path = toml_string(root.to_str().ok_or("local qubit-value path is not UTF-8")?);
-    let dependency_block = declarations.replace("qubit-value = {", &format!("qubit-value = {{ path = {value_path},"));
+    let dependency_block = local_dependency_block(root, declarations)?;
     let manifest = format!(
         "[package]\nname = \"minimal-{bin}\"\nversion = \"0.0.0\"\nedition = \"2024\"\n\n{dependency_block}\n\n[workspace]\n"
     );
@@ -317,14 +316,30 @@ fn check_profile(
 
 /// Builds an isolated consumer manifest with the candidate qubit-value source.
 fn consumer_manifest(root: &Path, profile: &str, declarations: &str) -> Result<String, String> {
-    let value_path = toml_string(root.to_str().ok_or("local qubit-value path is not UTF-8")?);
-    let dependency_block = declarations.replace("qubit-value = {", &format!("qubit-value = {{ path = {value_path},"));
+    let dependency_block = local_dependency_block(root, declarations)?;
     let manifest = format!(
         "[package]\nname = \"minimal-{}\"\nversion = \"0.0.0\"\nedition = \"2024\"\n\n{}\n\n[workspace]\n",
         profile.replace('-', "_"),
         dependency_block
     );
     Ok(manifest)
+}
+
+/// Rewrites dependencies that need unpublished sibling sources in isolated
+/// consumers while preserving their documented versions and feature flags.
+fn local_dependency_block(root: &Path, declarations: &str) -> Result<String, String> {
+    let datatype_root = root
+        .parent()
+        .ok_or("qubit-value root has no parent for sibling qubit-datatype")?
+        .join("rs-datatype");
+    let value_path = toml_string(root.to_str().ok_or("local qubit-value path is not UTF-8")?);
+    let datatype_path = toml_string(datatype_root.to_str().ok_or("local qubit-datatype path is not UTF-8")?);
+    Ok(declarations
+        .replace("qubit-value = {", &format!("qubit-value = {{ path = {value_path},"))
+        .replace(
+            "qubit-datatype = {",
+            &format!("qubit-datatype = {{ path = {datatype_path},"),
+        ))
 }
 
 /// Confirms isolated consumers cannot use undeclared crates or disabled feature
