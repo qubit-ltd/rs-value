@@ -46,11 +46,11 @@ use serde_json::json;
 use time::Date;
 #[cfg(feature = "time")]
 use time::Month;
+#[cfg(feature = "time")]
 use time::PrimitiveDateTime;
 #[cfg(feature = "time")]
 use time::Time;
-#[cfg(feature = "time")]
-#[cfg(feature = "url")]
+#[cfg(all(feature = "json", feature = "url"))]
 use url::Url;
 
 #[cfg(feature = "converter")]

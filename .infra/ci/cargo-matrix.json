@@ -85,6 +85,19 @@
       ]
     },
     {
+      "name": "json-url",
+      "commands": [
+        "check",
+        "test",
+        "doc"
+      ],
+      "defaultFeatures": false,
+      "features": [
+        "json",
+        "url"
+      ]
+    },
+    {
       "name": "redact",
       "commands": [
         "check",
@@ -224,6 +237,19 @@
       "defaultFeatures": false,
       "features": [
         "natural-json"
+      ]
+    },
+    {
+      "name": "natural-json-url",
+      "commands": [
+        "check",
+        "test",
+        "doc"
+      ],
+      "defaultFeatures": false,
+      "features": [
+        "natural-json",
+        "url"
       ]
     },
     {

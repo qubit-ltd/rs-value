@@ -59,10 +59,10 @@ use serde_json::to_string;
 use time::Date;
 #[cfg(all(feature = "converter", feature = "json", feature = "time"))]
 use time::Month;
+#[cfg(all(feature = "converter", feature = "json", feature = "time"))]
 use time::PrimitiveDateTime;
 #[cfg(all(feature = "converter", feature = "json", feature = "time"))]
 use time::Time;
-#[cfg(all(feature = "converter", feature = "json", feature = "time"))]
 #[cfg(all(feature = "converter", feature = "json", feature = "url"))]
 use url::Url;
 
