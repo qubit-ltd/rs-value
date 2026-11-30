@@ -125,6 +125,11 @@ fn measure<T>(action: impl FnOnce() -> T) -> (T, usize, usize) {
     (result, allocations, bytes)
 }
 
+/// Measures only allocations performed by `action`.
+pub(crate) fn measure_allocations<T>(action: impl FnOnce() -> T) -> (T, usize, usize) {
+    measure(action)
+}
+
 /// Confirms a field identifier consumes common string forms without allocating.
 pub(crate) fn assert_string_forms_allocate_nothing<T>(field: &str)
 where

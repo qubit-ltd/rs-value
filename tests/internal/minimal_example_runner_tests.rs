@@ -28,11 +28,21 @@ struct Profile {
     dependencies: &'static [&'static str],
 }
 
+type CanonicalDeclarations = BTreeMap<String, (String, Vec<String>, bool)>;
+
 const PROFILES: &[Profile] = &[
     Profile {
         id: "quick-start",
         examples: [("README.md", "quick-start"), ("README.zh_CN.md", "quick-start")],
         dependencies: &["qubit-value|0.14|converter|false", "qubit-datatype|0.16||false"],
+    },
+    Profile {
+        id: "time-type",
+        examples: [
+            ("doc/user_guide.md", "time-type"),
+            ("doc/user_guide.zh_CN.md", "time-type"),
+        ],
+        dependencies: &["qubit-value|0.14|time|false", "time|0.3|parsing|true"],
     },
     Profile {
         id: "conversion",
@@ -125,7 +135,13 @@ fn profile_declarations(root: &Path, profile: &Profile) -> Result<String, String
 /// language blocks.
 fn matching_blocks(profile: &str, blocks: &[String]) -> Result<String, String> {
     let first = blocks.first().ok_or("profile has no language documents")?;
-    if blocks.iter().any(|block| block != first) {
+    let expected =
+        canonical_declarations(first).ok_or_else(|| format!("profile `{profile}` has invalid dependency TOML"))?;
+    if blocks
+        .iter()
+        .skip(1)
+        .any(|block| canonical_declarations(block).as_ref() != Some(&expected))
+    {
         return Err(format!("bilingual dependency blocks differ for profile `{profile}`"));
     }
     Ok(first.clone())
@@ -140,6 +156,30 @@ fn marked_toml_block(document: &str, profile: &str) -> Option<String> {
     let fence = tail.find("```toml")? + "```toml".len();
     let body = tail[fence..].trim_start_matches(['\r', '\n']);
     Some(body.split_once("```")?.0.trim().to_owned())
+}
+
+/// Canonicalizes declaration fields so semantically equal caret spellings
+/// compare equally.
+fn canonical_declarations(block: &str) -> Option<CanonicalDeclarations> {
+    let mut result = BTreeMap::new();
+    let mut in_dependencies = false;
+    for line in block.lines().map(str::trim).filter(|line| !line.is_empty()) {
+        if line == "[dependencies]" {
+            in_dependencies = true;
+            continue;
+        }
+        if !in_dependencies {
+            return None;
+        }
+        let (name, value) = line.split_once('=')?;
+        let (version, features, defaults) = parse_inline_dependency(value.trim())?;
+        let name = name.trim().to_owned();
+        if result.contains_key(&name) {
+            return None;
+        }
+        result.insert(name, (normalize_version_requirement(&version)?, features, defaults));
+    }
+    Some(result)
 }
 
 /// Checks dependency declarations against the exact package, version, feature
@@ -160,7 +200,13 @@ fn validate_declarations(profile: &Profile, block: &str) -> Result<(), String> {
             .ok_or_else(|| format!("profile `{}` has invalid dependency line `{line}`", profile.id))?;
         let (version, features, default_features) = parse_inline_dependency(value.trim())
             .ok_or_else(|| format!("profile `{}` has invalid inline dependency `{line}`", profile.id))?;
-        parsed.insert(name.trim().to_owned(), (version, features, default_features));
+        let name = name.trim().to_owned();
+        if parsed.contains_key(&name) {
+            return Err(format!("profile `{}` repeats dependency `{name}`", profile.id));
+        }
+        let version = normalize_version_requirement(&version)
+            .ok_or_else(|| format!("profile `{}` has invalid version requirement `{version}`", profile.id))?;
+        parsed.insert(name, (version, features, default_features));
     }
     let expected: BTreeMap<String, (String, Vec<String>, bool)> = profile
         .dependencies
@@ -177,7 +223,10 @@ fn validate_declarations(profile: &Profile, block: &str) -> Result<(), String> {
                 .map(str::to_owned)
                 .collect();
             let defaults = fields.next().unwrap() == "true";
-            (name, (version, features, defaults))
+            (
+                name,
+                (normalize_version_requirement(&version).unwrap(), features, defaults),
+            )
         })
         .collect();
     if parsed != expected {
@@ -189,6 +238,23 @@ fn validate_declarations(profile: &Profile, block: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Parses Cargo-compatible semver requirements, treating omitted caret
+/// operators as implicit carets.
+fn normalize_version_requirement(value: &str) -> Option<String> {
+    let normalized = if value
+        .chars()
+        .next()
+        .is_some_and(|ch| matches!(ch, '^' | '~' | '=' | '>' | '<' | '*'))
+    {
+        value.to_owned()
+    } else {
+        format!("^{value}")
+    };
+    semver::VersionReq::parse(&normalized)
+        .ok()
+        .map(|requirement| requirement.to_string())
+}
+
 /// Parses a TOML inline dependency table, rejecting unknown keys and invalid
 /// field types.
 #[must_use]
@@ -196,6 +262,9 @@ fn parse_inline_dependency(value: &str) -> Option<(String, Vec<String>, bool)> {
     let document = format!("dependency = {value}").parse::<Table>().ok()?;
     if document.len() != 1 {
         return None;
+    }
+    if let Some(version) = document.get("dependency")?.as_str() {
+        return Some((version.to_owned(), Vec::new(), true));
     }
     let table = document.get("dependency")?.as_table()?;
     if table
@@ -244,7 +313,9 @@ fn check_consumer(
     );
     fs::write(fixture.join("src/bin/main.rs"), source).map_err(|error| error.to_string())?;
     let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
-    let target = fixture.join("target");
+    let target = std::env::var_os("CARGO_TARGET_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| fixture.join("target"));
     let output = Command::new(&cargo)
         .args(["check", "--manifest-path"])
         .arg(fixture.join("Cargo.toml"))
@@ -290,8 +361,11 @@ fn check_profile(
         );
         fs::write(fixture.join("src/bin").join(format!("{bin}.rs")), source).map_err(|error| error.to_string())?;
     }
+    check_local_package_sources(root, &fixture.join("Cargo.toml"))?;
     let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
-    let target = fixture.join("target");
+    let target = std::env::var_os("CARGO_TARGET_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| fixture.join("target"));
     let output = Command::new(&cargo)
         .args(["check", "--manifest-path"])
         .arg(fixture.join("Cargo.toml"))
@@ -323,6 +397,57 @@ fn consumer_manifest(root: &Path, profile: &str, declarations: &str) -> Result<S
         dependency_block
     );
     Ok(manifest)
+}
+
+/// Verifies that isolated consumer metadata resolves qubit packages from the
+/// same source checkouts.
+fn check_local_package_sources(root: &Path, manifest: &Path) -> Result<(), String> {
+    let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
+    let output = Command::new(cargo)
+        .args(["metadata", "--offline", "--format-version", "1", "--manifest-path"])
+        .arg(manifest)
+        .current_dir(root)
+        .output()
+        .map_err(|error| format!("cannot inspect consumer dependency metadata: {error}"))?;
+    if !output.status.success() {
+        return Err(format!(
+            "consumer cargo metadata failed:\n{}",
+            String::from_utf8_lossy(&output.stderr)
+        ));
+    }
+    let metadata: serde_json::Value = serde_json::from_slice(&output.stdout)
+        .map_err(|error| format!("invalid consumer cargo metadata JSON: {error}"))?;
+    let expected = [
+        ("qubit-value", root.join("Cargo.toml")),
+        (
+            "qubit-datatype",
+            root.parent()
+                .ok_or("missing sibling crate directory")?
+                .join("rs-datatype/Cargo.toml"),
+        ),
+    ];
+    for (name, expected_manifest) in expected {
+        let package = metadata["packages"]
+            .as_array()
+            .and_then(|packages| packages.iter().find(|package| package["name"] == name));
+        let actual = package
+            .and_then(|package| package["manifest_path"].as_str())
+            .ok_or_else(|| format!("consumer metadata has no package `{name}`"))?;
+        let actual = Path::new(actual)
+            .canonicalize()
+            .map_err(|error| format!("cannot resolve {actual}: {error}"))?;
+        let expected = expected_manifest
+            .canonicalize()
+            .map_err(|error| format!("cannot resolve {}: {error}", expected_manifest.display()))?;
+        if actual != expected {
+            return Err(format!(
+                "consumer `{name}` resolves from {}, expected {}",
+                actual.display(),
+                expected.display()
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// Rewrites dependencies that need unpublished sibling sources in isolated
@@ -535,6 +660,51 @@ mod tests {
         let wrong_version = "[dependencies]\nqubit-value = { version = \"0.14\", default-features = false, features = [\"converter\", \"json\"] }";
         let error = super::validate_declarations(&profile, wrong_version).unwrap_err();
         assert!(error.contains("dependencies differ"), "{error}");
+    }
+
+    #[test]
+    fn test_version_requirements_compare_semantically() {
+        let implicit = "[dependencies]\nqubit-value = { version = \"0.16\", default-features = false }";
+        let explicit = "[dependencies]\nqubit-value = { version = \"^0.16\", default-features = false }";
+        assert!(super::matching_blocks("versions", &[implicit.into(), explicit.into()]).is_ok());
+        assert!(super::normalize_version_requirement("=0.16.0").is_some());
+        assert!(super::normalize_version_requirement("not-a-version").is_none());
+        let profile = super::Profile {
+            id: "version-check",
+            examples: [("README.md", "example"), ("README.zh_CN.md", "example")],
+            dependencies: &["qubit-value|0.16||false"],
+        };
+        let differing = "[dependencies]\nqubit-value = { version = \"=0.16.0\", default-features = false }";
+        assert!(super::validate_declarations(&profile, differing).is_err());
+        let duplicate = "[dependencies]\nqubit-value = { version = \"0.16\" }\nqubit-value = { version = \"0.16\" }";
+        assert!(
+            super::validate_declarations(&profile, duplicate)
+                .unwrap_err()
+                .contains("repeats")
+        );
+    }
+
+    #[test]
+    fn test_complete_install_dependencies_match_bilingually() {
+        let profile = super::Profile {
+            id: "complete-install",
+            examples: [
+                ("doc/user_guide.md", "complete-install"),
+                ("doc/user_guide.zh_CN.md", "complete-install"),
+            ],
+            dependencies: &[
+                "qubit-value|0.14|all|true",
+                "qubit-datatype|0.16|converter|false",
+                "bigdecimal|0.4||true",
+                "qubit-budget|0.10|json|true",
+                "qubit-json|0.12||true",
+                "qubit-redact|0.10||false",
+                "serde|1.0|derive|true",
+                "serde_json|1.0||true",
+            ],
+        };
+        let result = super::profile_declarations(std::path::Path::new(env!("CARGO_MANIFEST_DIR")), &profile);
+        assert!(result.is_ok(), "{result:?}");
     }
 
     #[test]

@@ -260,9 +260,9 @@ collection shape uses an array of payloads under that same tag.
 | `BigDecimal` / `bigdecimal` | Strict object; `coefficient` is a canonical base-10 integer string, `scale` is an `i64`, and the value is coefficient × 10^(-scale). `abs(scale) ≤ 150000`. | `{"coefficient":"1234500","scale":4}` means `123.4500`. |
 | `Duration` / `duration` | Strict object with `secs: u64` and `nanos < 1000000000`. | `{"secs":1,"nanos":2}` |
 | `Date` / `date` | `time` `%F` canonical output, checked by formatting the parsed date again; no additional range restriction. | `"2026-07-14"` |
-| `Time` / `time` | `%H:%M:%S%.f`; fractional precision follows the current formatter's canonical output. | `"01:02:03"` |
-| `DateTime` / `datetime` | `%Y-%m-%dT%H:%M:%S%.f`, without a timezone; retains current year rules. | `"2026-07-14T01:02:03"` |
-| `Instant` / `instant` | UTC RFC3339, AutoSi fractional precision, `Z` suffix; UTC year `0..=9999`. | `"2026-07-14T01:02:03Z"` |
+| `Time` / `time` | `HH:mm:ss`; nonzero fractions use exactly 3, 6, or 9 digits according to nanosecond precision. | `"01:02:03.120"` |
+| `DateTime` / `datetime` | Full calendar year, `T`, then the `Time` form; no timezone. The available year range follows the enabled `time` date domain. | `"2026-07-14T01:02:03.120"` |
+| `Instant` / `instant` | UTC, four-digit year `0000..9999`, uppercase `Z`; fractions use the same 3/6/9 digit rule. | `"2026-07-14T01:02:03.120Z"` |
 | `Url` / `url` | Canonicalized text from `Url::as_str()`; parseable input is rejected if its text changes during normalization. | `"https://example.com/path"` |
 
 Collection adapters deserialize one typed payload at a time and immediately
@@ -279,6 +279,35 @@ charged for earlier decoding is not rolled back.
 The decimal payload preserves its coefficient and scale representation.
 `BigDecimal` identity/hash normalization of trailing zeroes does not rewrite
 the Wire payload.
+
+### Temporal V1 compatibility and migration
+
+Time, DateTime, and Instant writes use a stable fractional rule: omit the
+fraction for whole seconds, otherwise emit 3 digits when nanoseconds are
+millisecond-aligned, 6 when microsecond-aligned, and 9 for remaining values.
+Readers also accept the exact shortest fractional spelling written by the
+baseline candidate. They normalize it to the stable V1 spelling on the next
+write. Other noncanonical spellings remain errors. Leap seconds are rejected
+before parsing because the runtime cannot represent them without normalization.
+Instant input must use a four-digit year and uppercase `Z`; offsets and
+out-of-range UTC years return decode errors.
+
+Date and DateTime use the current `time` crate date domain, including its
+expanded year spelling when `time/large-dates` is enabled. They do not widen
+that domain implicitly. Natural JSON is a presentation projection and can
+format the complete year domain supported by the current runtime; its
+date-time separator remains a space and Instant retains the ` UTC` suffix.
+
+To migrate historical temporal documents, use the old reader based on
+`709fb740044d326f77a58b2db4b9ccaf77910ff4` and the old schema to identify
+original fields. Keep an application-owned, versioned migration manifest that
+records each original document or field and its location. Validate every
+precisely representable value with the new reader before replacing it. For
+dates outside the default date domain, evaluate `time/large-dates` in the
+final consumer and validate the whole range there. Preserve leap-second text
+or convert it only under an explicit application rule. By default, stop the
+replacement when a value cannot be imported exactly; retain the original data
+so the migration can be retried after the application chooses a policy.
 
 A standalone V1 document has a numeric `version` field and one typed `value`.
 An embedded payload omits only the outer version field. Representative values

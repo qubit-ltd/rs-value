@@ -184,9 +184,9 @@ envelope；集合形态则在同一 tag 下使用 payload 数组。
 | `BigDecimal` / `bigdecimal` | 严格对象；`coefficient` 是规范十进制整数字符串，`scale` 是 `i64`，数值为 coefficient × 10^(-scale)。`abs(scale) ≤ 150000`。 | `{"coefficient":"1234500","scale":4}` 表示 `123.4500`。 |
 | `Duration` / `duration` | 严格对象，`secs: u64` 且 `nanos < 1000000000`。 | `{"secs":1,"nanos":2}` |
 | `Date` / `date` | time `%F` 规范输出；通过重新格式化解析结果检查规范性，不额外缩窄日期范围。 | `"2026-07-14"` |
-| `Time` / `time` | `%H:%M:%S%.f`；小数精度遵循当前 formatter 的规范输出。 | `"01:02:03"` |
-| `DateTime` / `datetime` | `%Y-%m-%dT%H:%M:%S%.f`，不带时区；保留当前年份规则。 | `"2026-07-14T01:02:03"` |
-| `Instant` / `instant` | UTC RFC3339，AutoSi 小数精度，使用 `Z` 后缀；UTC 年份 `0..=9999`。 | `"2026-07-14T01:02:03Z"` |
+| `Time` / `time` | `HH:mm:ss`；非零小数依据纳秒精度固定输出 3、6 或 9 位。 | `"01:02:03.120"` |
+| `DateTime` / `datetime` | 完整日历年份、`T` 和 `Time` 格式；不带时区。可用年份范围由启用的 `time` 日期域决定。 | `"2026-07-14T01:02:03.120"` |
+| `Instant` / `instant` | UTC，四位年份 `0000..9999`，大写 `Z`；小数采用相同的 3/6/9 位规则。 | `"2026-07-14T01:02:03.120Z"` |
 | `Url` / `url` | 使用 `Url::as_str()` 的规范化文本；输入即使可解析，只要规范化后文本变化仍会被拒绝。 | `"https://example.com/path"` |
 
 集合 adapter 会逐项反序列化 typed payload，并在请求下一项前立即验证或转换当前项。浮点集合
@@ -198,6 +198,24 @@ envelope；集合形态则在同一 tag 下使用 payload 数组。
 
 BigDecimal payload 保留 coefficient 和 scale 表示。`BigDecimal` identity/hash 对末尾零的归一化
 不会改写 Wire payload。
+
+### Temporal V1 兼容与迁移
+
+Time、DateTime 和 Instant 写入使用稳定的小数规则：整秒省略小数；其余值若纳秒可被 1,000,000
+整除则输出 3 位，可被 1,000 整除则输出 6 位，否则输出 9 位。Reader 也接受基线候选曾写出的
+精确最短小数拼写，并在下一次写入时规范化为稳定的 V1 拼写。其他非规范拼写仍会报错。由于运行时
+无法在不归一化的前提下表示闰秒，解析前会拒绝闰秒。Instant 输入必须使用四位年份和大写 `Z`；偏移
+形式和 UTC 年份越界都会返回解码错误。
+
+Date 与 DateTime 使用当前 `time` crate 的日期域；启用 `time/large-dates` 时也遵循其扩展年份拼写，
+不会隐式放宽该域。自然 JSON 属于展示投影，可格式化当前运行时支持的完整年份范围；日期时间分隔符
+仍为空格，Instant 后缀仍为 ` UTC`。
+
+迁移历史 temporal 文档时，使用基于旧提交
+`709fb740044d326f77a58b2db4b9ccaf77910ff4` 的 reader 和旧 schema 定位原始字段。保留应用自有、带版本的
+迁移清单，记录每份原始文档或字段及其位置。替换前先用新 reader 验证每个可精确表示的值。对默认日期
+域之外的日期，先在最终消费程序中评估 `time/large-dates` 并验证完整范围。保留闰秒文本，或仅按明确的
+应用规则转换。默认遇到无法精确导入的值时停止替换，并保留原数据，以便应用选择策略后重试。
 
 独立 V1 文档包含数字 `version` 字段和一个 typed `value`；嵌入式 payload 只省略外层版本
 字段。以下是有代表性的值：

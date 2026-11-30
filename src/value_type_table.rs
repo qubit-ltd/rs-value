@@ -21,7 +21,6 @@ pub(crate) use serde_json::Value;
 #[cfg(feature = "time")]
 pub(crate) use time::Date;
 #[cfg(feature = "time")]
-#[cfg(feature = "time")]
 pub(crate) use time::PrimitiveDateTime;
 #[cfg(feature = "time")]
 pub(crate) use time::Time;

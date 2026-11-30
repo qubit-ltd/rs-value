@@ -18,6 +18,8 @@ use serde::Deserializer;
 use serde::Serializer;
 #[cfg(any(feature = "time", feature = "url"))]
 use serde::de::Error as _;
+#[cfg(feature = "time")]
+use serde::ser::Error as _;
 
 #[cfg(feature = "big-decimal")]
 use self::internal::BigDecimalPayload;
@@ -101,36 +103,6 @@ pub(crate) const fn is_valid_big_decimal_scale(scale: i64) -> bool {
     scale.unsigned_abs() <= MAX_BIG_DECIMAL_ABSOLUTE_SCALE as u64
 }
 
-/// Serializes and validates canonical scalar string payloads.
-///
-/// # Type Parameters
-///
-/// * `S` - Destination serializer type.
-/// * `T` - Source value type.
-/// * `F` - Canonical formatter type.
-///
-/// # Parameters
-///
-/// * `value` - Source value to format.
-/// * `serializer` - Destination serializer.
-/// * `format` - Formatter producing the canonical V1 string.
-///
-/// # Returns
-///
-/// The destination serializer's result.
-///
-/// # Errors
-///
-/// Returns `S::Error` when the serializer rejects the canonical string.
-#[cfg(feature = "time")]
-fn serialize_canonical<S, T, F>(value: &T, serializer: S, format: F) -> Result<S::Ok, S::Error>
-where
-    S: Serializer,
-    F: FnOnce(&T) -> String,
-{
-    serializer.serialize_str(&format(value))
-}
-
 /// Deserializes a scalar string only when it is already in canonical form.
 ///
 /// # Type Parameters
@@ -166,78 +138,6 @@ where
         return Err(D::Error::custom("non-canonical V1 string payload"));
     }
     Ok(value)
-}
-
-/// Deserializes a temporal scalar accepted in either frozen V1 or initial
-/// `time` migration spelling.
-///
-/// # Type Parameters
-///
-/// * `T` - Parsed temporal value.
-/// * `P` - Parser for the input text.
-/// * `F` - Formatter for the historical V1 spelling.
-/// * `G` - Formatter for the initial migration spelling.
-///
-/// # Parameters
-///
-/// * `deserializer` - Source of the temporal string.
-/// * `parse` - Parses the input into `T`.
-/// * `historical` - Formats `T` using the historical V1 spelling.
-/// * `initial` - Formats `T` using the initial migration spelling.
-///
-/// # Returns
-///
-/// The parsed temporal value when the input matches either accepted spelling.
-///
-/// # Errors
-///
-/// Returns `D::Error` when deserialization or parsing fails, or neither
-/// formatter reproduces the input text.
-#[cfg(feature = "time")]
-fn deserialize_temporal<'de, D, T, P, F, G>(deserializer: D, parse: P, historical: F, initial: G) -> Result<T, D::Error>
-where
-    D: Deserializer<'de>,
-    P: FnOnce(&str) -> Result<T, String>,
-    F: Fn(&T) -> String,
-    G: Fn(&T) -> String,
-{
-    let input = String::deserialize(deserializer)?;
-    let value = parse(&input).map_err(D::Error::custom)?;
-    if historical(&value) != input && initial(&value) != input {
-        return Err(D::Error::custom("non-canonical V1 string payload"));
-    }
-    Ok(value)
-}
-
-/// Serializes a collection through a canonical scalar formatter.
-///
-/// # Type Parameters
-///
-/// * `S` - Destination serializer type.
-/// * `T` - Source element type.
-/// * `F` - Canonical formatter type.
-///
-/// # Parameters
-///
-/// * `values` - Source elements to serialize in order.
-/// * `serializer` - Destination serializer.
-/// * `format` - Formatter producing each canonical V1 string.
-///
-/// # Returns
-///
-/// The destination serializer's sequence result.
-///
-/// # Errors
-///
-/// Returns `S::Error` when sequence serialization fails.
-#[cfg(feature = "time")]
-#[inline]
-fn serialize_canonical_vec<S, T, F>(values: &[T], serializer: S, format: F) -> Result<S::Ok, S::Error>
-where
-    S: Serializer,
-    F: Fn(&T) -> String,
-{
-    serializer.collect_seq(values.iter().map(format))
 }
 
 /// Deserializes canonical string collection payloads.
@@ -279,47 +179,90 @@ where
     .deserialize(deserializer)
 }
 
-/// Deserializes temporal collections accepted in either frozen V1 or initial
-/// `time` migration spelling.
+/// Decodes a temporal string and accepts its canonical or known baseline
+/// spelling.
 ///
 /// # Type Parameters
 ///
-/// * `T` - Parsed temporal value.
-/// * `P` - Parser for each input string.
-/// * `F` - Formatter for the historical V1 spelling.
-/// * `G` - Formatter for the initial migration spelling.
+/// * `'de` - Lifetime of the deserializer input.
+/// * `D` - Deserializer implementation.
+/// * `T` - Runtime temporal value type.
+/// * `P` - Parser callback type.
+/// * `F` - Canonical formatter callback type.
+/// * `A` - Baseline formatter callback type.
+///
+/// # Parameters
+///
+/// * `deserializer` - Source of the temporal string.
+/// * `parse` - Converts the source text into its runtime value.
+/// * `format` - Produces the canonical V1 text for the decoded value.
+/// * `alternate` - Produces the accepted baseline text for the decoded value.
+///
+/// # Returns
+///
+/// The parsed temporal value.
+///
+/// # Errors
+///
+/// Returns the deserializer error when parsing or canonical validation fails.
+#[cfg(feature = "time")]
+fn deserialize_temporal<'de, D, T, P, F, A>(deserializer: D, parse: P, format: F, alternate: A) -> Result<T, D::Error>
+where
+    D: Deserializer<'de>,
+    P: FnOnce(&str) -> Result<T, String>,
+    F: FnOnce(&T) -> Result<String, String>,
+    A: FnOnce(&T) -> Result<String, String>,
+{
+    let input = String::deserialize(deserializer)?;
+    let value = parse(&input).map_err(D::Error::custom)?;
+    if format(&value).map_err(D::Error::custom)? != input && alternate(&value).map_err(D::Error::custom)? != input {
+        return Err(D::Error::custom("non-canonical V1 string payload"));
+    }
+    Ok(value)
+}
+
+/// Decodes a sequence of temporal strings with canonical or baseline
+/// validation.
+///
+/// # Type Parameters
+///
+/// * `'de` - Lifetime of the deserializer input.
+/// * `D` - Deserializer implementation.
+/// * `T` - Runtime temporal value type.
+/// * `P` - Parser callback type.
+/// * `F` - Canonical formatter callback type.
+/// * `A` - Baseline formatter callback type.
 ///
 /// # Parameters
 ///
 /// * `deserializer` - Source of the temporal string sequence.
-/// * `parse` - Parses each input into `T`.
-/// * `historical` - Formats `T` using the historical V1 spelling.
-/// * `initial` - Formats `T` using the initial migration spelling.
+/// * `parse` - Converts each source string into its runtime value.
+/// * `format` - Produces canonical V1 text for each decoded value.
+/// * `alternate` - Produces accepted baseline text for each decoded value.
 ///
 /// # Returns
 ///
-/// The parsed temporal values when each input matches either accepted spelling.
+/// The decoded temporal values in source order.
 ///
 /// # Errors
 ///
-/// Returns `D::Error` when deserialization or parsing fails, or an input
-/// matches neither formatter.
+/// Returns a deserializer error when any string cannot be parsed or validated.
 #[cfg(feature = "time")]
-fn deserialize_temporal_vec<'de, D, T, P, F, G>(
+fn deserialize_temporal_vec<'de, D, T, P, F, A>(
     deserializer: D,
     parse: P,
-    historical: F,
-    initial: G,
+    format: F,
+    alternate: A,
 ) -> Result<Vec<T>, D::Error>
 where
     D: Deserializer<'de>,
     P: Fn(&str) -> Result<T, String>,
-    F: Fn(&T) -> String,
-    G: Fn(&T) -> String,
+    F: Fn(&T) -> Result<String, String>,
+    A: Fn(&T) -> Result<String, String>,
 {
     ValidatedSequenceVisitor::<String, T, _>::new(|input: String| {
         let value = parse(&input)?;
-        if historical(&value) != input && initial(&value) != input {
+        if format(&value)? != input && alternate(&value)? != input {
             return Err("non-canonical V1 string payload".to_owned());
         }
         Ok(value)
@@ -327,10 +270,98 @@ where
     .deserialize(deserializer)
 }
 
+/// Serializes one temporal value as its canonical V1 string.
+///
+/// # Type Parameters
+///
+/// * `S` - Serializer implementation.
+/// * `T` - Runtime temporal value type.
+/// * `F` - Canonical formatter callback type.
+///
+/// # Parameters
+///
+/// * `value` - Temporal value to serialize.
+/// * `serializer` - Destination serializer.
+/// * `format` - Produces canonical V1 text for the value.
+///
+/// # Returns
+///
+/// The serializer's success value.
+///
+/// # Errors
+///
+/// Returns a serialization error if formatting or serialization fails.
+#[cfg(feature = "time")]
+fn serialize_temporal<S, T, F>(value: &T, serializer: S, format: F) -> Result<S::Ok, S::Error>
+where
+    S: Serializer,
+    F: FnOnce(&T) -> Result<String, String>,
+{
+    serializer.serialize_str(&format(value).map_err(S::Error::custom)?)
+}
+
+/// Serializes temporal values as a sequence of canonical V1 strings.
+///
+/// # Type Parameters
+///
+/// * `S` - Serializer implementation.
+/// * `T` - Runtime temporal value type.
+/// * `F` - Canonical formatter callback type.
+///
+/// # Parameters
+///
+/// * `values` - Temporal values to serialize in order.
+/// * `serializer` - Destination sequence serializer.
+/// * `format` - Produces canonical V1 text for each value.
+///
+/// # Returns
+///
+/// The serializer's success value.
+///
+/// # Errors
+///
+/// Returns a serialization error if formatting or sequence serialization fails.
+#[cfg(feature = "time")]
+fn serialize_temporal_vec<S, T, F>(values: &[T], serializer: S, format: F) -> Result<S::Ok, S::Error>
+where
+    S: Serializer,
+    F: Fn(&T) -> Result<String, String>,
+{
+    use serde::ser::SerializeSeq;
+    let mut sequence = serializer.serialize_seq(Some(values.len()))?;
+    for value in values {
+        sequence.serialize_element(&format(value).map_err(S::Error::custom)?)?;
+    }
+    sequence.end()
+}
+
+/// Rejects a seconds field that the runtime cannot represent as a leap second.
+///
+/// # Parameters
+///
+/// * `input` - Temporal text being parsed.
+/// * `second_start` - Byte offset of the two-digit seconds field.
+///
+/// # Returns
+///
+/// `Ok(())` when the field is not `60`.
+///
+/// # Errors
+///
+/// Returns a diagnostic when the input contains a leap second.
+#[cfg(feature = "time")]
+fn reject_leap_second(input: &str, second_start: usize) -> Result<(), String> {
+    if input.as_bytes().get(second_start..second_start + 2) == Some(b"60") {
+        Err("leap seconds are not representable by the time runtime".to_owned())
+    } else {
+        Ok(())
+    }
+}
+
 /// Defines canonical scalar and vector wire adapters for one time type.
 #[cfg(feature = "time")]
 macro_rules! define_time_wire {
-    ($scalar:ident, $vector:ident, [$($import:path),+], $type:ty, $parse:expr, $format:expr, $initial_format:expr $(, $validation_error:path => $validate:expr)?) => {
+    ($scalar:ident, $vector:ident, [$($import:path),+], $type:ty, $parse:expr, $format:expr, $alternate:expr $(, $validation_error:path => $validate:expr)?) => {
         /// Canonical scalar wire adapter generated for one time type.
         pub(crate) mod $scalar {
             $(use $import;)+
@@ -366,7 +397,7 @@ macro_rules! define_time_wire {
                         ($validate)(value).map_err(S::Error::custom)?;
                     }
                 )?
-                super::serialize_canonical(value, serializer, $format)
+                super::serialize_temporal(value, serializer, $format)
             }
 
             /// Deserializes the time value only from its canonical V1 format.
@@ -391,7 +422,7 @@ macro_rules! define_time_wire {
             where
                 D: Deserializer<'de>,
             {
-                super::deserialize_temporal(deserializer, $parse, $format, $initial_format)
+                super::deserialize_temporal(deserializer, $parse, $format, $alternate)
             }
         }
 
@@ -431,7 +462,7 @@ macro_rules! define_time_wire {
                         }
                     }
                 )?
-                super::serialize_canonical_vec(values, serializer, $format)
+                super::serialize_temporal_vec(values, serializer, $format)
             }
 
             /// Deserializes time values only from their canonical V1 format.
@@ -456,7 +487,7 @@ macro_rules! define_time_wire {
             where
                 D: Deserializer<'de>,
             {
-                super::deserialize_temporal_vec(deserializer, $parse, $format, $initial_format)
+                super::deserialize_temporal_vec(deserializer, $parse, $format, $alternate)
             }
         }
     };
@@ -470,12 +501,8 @@ define_time_wire!(
     Date,
     |input| Date::parse(input, &::time::macros::format_description!("[year]-[month]-[day]"))
         .map_err(|error| error.to_string()),
-    |value: &Date| value
-        .format(&::time::macros::format_description!("[year]-[month]-[day]"))
-        .unwrap(),
-    |value: &Date| value
-        .format(&::time::macros::format_description!("[year]-[month]-[day]"))
-        .unwrap()
+    |value: &Date| super::format_wire_date(value),
+    |value: &Date| super::format_wire_date(value)
 );
 
 #[cfg(feature = "time")]
@@ -484,13 +511,16 @@ define_time_wire!(
     time_vec,
     [time::Time],
     Time,
-    |input| Time::parse(
-        input,
-        &::time::macros::format_description!("[hour padding:zero]:[minute]:[second][optional [.[subsecond]]]")
-    )
-    .map_err(|error| error.to_string()),
+    |input| {
+        super::reject_leap_second(input, 6)?;
+        Time::parse(
+            input,
+            &::time::macros::format_description!("[hour padding:zero]:[minute]:[second][optional [.[subsecond]]]"),
+        )
+        .map_err(|error| error.to_string())
+    },
     |value: &Time| super::format_wire_time(value),
-    |value: &Time| super::format_wire_time_initial(value)
+    |value: &Time| super::format_short_time(value)
 );
 
 #[cfg(feature = "time")]
@@ -499,33 +529,69 @@ define_time_wire!(
     datetime_vec,
     [time::PrimitiveDateTime],
     PrimitiveDateTime,
-    |input| PrimitiveDateTime::parse(
-        input,
-        &::time::macros::format_description!(
-            "[year]-[month]-[day]T[hour padding:zero]:[minute]:[second][optional [.[subsecond]]]"
+    |input| {
+        super::reject_leap_second(input, 17)?;
+        PrimitiveDateTime::parse(
+            input,
+            &::time::macros::format_description!(
+                "[year]-[month]-[day]T[hour padding:zero]:[minute]:[second][optional [.[subsecond]]]"
+            ),
         )
-    )
-    .map_err(|error| error.to_string()),
+        .map_err(|error| error.to_string())
+    },
     |value: &PrimitiveDateTime| super::format_wire_datetime(value),
-    |value: &PrimitiveDateTime| super::format_wire_datetime_initial(value)
+    |value: &PrimitiveDateTime| super::format_short_datetime(value)
 );
+
+/// Selects the canonical fractional precision for a nanosecond value.
+///
+/// # Parameters
+///
+/// * `nanosecond` - Nanoseconds within the current second.
+///
+/// # Returns
+///
+/// `None` for an integral second, otherwise the smallest exact precision of 3,
+/// 6, or 9 digits.
+#[cfg(feature = "time")]
+pub(crate) fn fractional_digits(nanosecond: u32) -> Option<u8> {
+    if nanosecond == 0 {
+        None
+    } else if nanosecond.is_multiple_of(1_000_000) {
+        Some(3)
+    } else if nanosecond.is_multiple_of(1_000) {
+        Some(6)
+    } else {
+        Some(9)
+    }
+}
 
 /// Formats a time payload using the Wire V1 canonical representation.
 ///
 /// # Parameters
 ///
 /// * `value` - Time value to format.
+///
+/// # Returns
+///
+/// The canonical time text.
+///
+/// # Errors
+///
+/// Returns the formatter error when the runtime value cannot be formatted.
 #[cfg(feature = "time")]
-pub(crate) fn format_wire_time(value: &::time::Time) -> String {
-    let base = value
-        .format(&::time::macros::format_description!(
-            "[hour padding:zero]:[minute]:[second]"
-        ))
-        .unwrap();
-    format_historical_fraction(base, value.nanosecond())
+pub(crate) fn format_wire_time(value: &::time::Time) -> Result<String, String> {
+    let description = match fractional_digits(value.nanosecond()) {
+        None => ::time::macros::format_description!("[hour padding:zero]:[minute]:[second]"),
+        Some(3) => ::time::macros::format_description!("[hour padding:zero]:[minute]:[second].[subsecond digits:3]"),
+        Some(6) => ::time::macros::format_description!("[hour padding:zero]:[minute]:[second].[subsecond digits:6]"),
+        _ => ::time::macros::format_description!("[hour padding:zero]:[minute]:[second].[subsecond digits:9]"),
+    };
+    value.format(&description).map_err(|error| error.to_string())
 }
 
-/// Formats time using the spelling emitted by the initial `time` migration.
+/// Formats a time using the baseline runtime's shortest exact fractional
+/// spelling.
 ///
 /// # Parameters
 ///
@@ -533,46 +599,38 @@ pub(crate) fn format_wire_time(value: &::time::Time) -> String {
 ///
 /// # Returns
 ///
-/// The fractional-second spelling emitted by the initial migration.
+/// The shortest exact time text.
+///
+/// # Errors
+///
+/// Returns the formatter error if the runtime cannot represent the text.
 #[cfg(feature = "time")]
-fn format_wire_time_initial(value: &::time::Time) -> String {
-    if value.nanosecond() == 0 {
-        value
-            .format(&::time::macros::format_description!(
-                "[hour padding:zero]:[minute]:[second]"
-            ))
-            .unwrap()
-    } else {
-        value
-            .format(&::time::macros::format_description!(
-                "[hour padding:zero]:[minute]:[second].[subsecond]"
-            ))
-            .unwrap()
-    }
+fn format_short_time(value: &::time::Time) -> Result<String, String> {
+    value
+        .format(&::time::macros::format_description!(
+            "[hour padding:zero]:[minute]:[second][optional [.[subsecond]]]"
+        ))
+        .map_err(|error| error.to_string())
 }
 
-/// Formats the historical fractional-second spelling for a temporal value.
+/// Formats a date payload using the Wire V1 canonical representation.
 ///
 /// # Parameters
 ///
-/// * `base` - Formatted date or time prefix without a fractional second.
-/// * `nanosecond` - Fractional-second value in nanoseconds.
+/// * `value` - Date value to format.
 ///
 /// # Returns
 ///
-/// The base string with the historical fractional-second spelling appended
-/// when the value is nonzero.
+/// The canonical date text.
+///
+/// # Errors
+///
+/// Returns the formatter error when the runtime value cannot be formatted.
 #[cfg(feature = "time")]
-fn format_historical_fraction(base: String, nanosecond: u32) -> String {
-    if nanosecond == 0 {
-        base
-    } else if nanosecond.is_multiple_of(1_000_000) {
-        format!("{base}.{:.3}", nanosecond / 1_000_000)
-    } else if nanosecond.is_multiple_of(1_000) {
-        format!("{base}.{:.6}", nanosecond / 1_000)
-    } else {
-        format!("{base}.{nanosecond:09}")
-    }
+pub(crate) fn format_wire_date(value: &::time::Date) -> Result<String, String> {
+    value
+        .format(&::time::macros::format_description!("[year]-[month]-[day]"))
+        .map_err(|error| error.to_string())
 }
 
 /// Formats a local date-time payload using the Wire V1 canonical
@@ -581,18 +639,33 @@ fn format_historical_fraction(base: String, nanosecond: u32) -> String {
 /// # Parameters
 ///
 /// * `value` - Local date-time value to format.
+///
+/// # Returns
+///
+/// The canonical date-time text.
+///
+/// # Errors
+///
+/// Returns the formatter error when the runtime value cannot be formatted.
 #[cfg(feature = "time")]
-pub(crate) fn format_wire_datetime(value: &::time::PrimitiveDateTime) -> String {
-    let base = value
-        .format(&::time::macros::format_description!(
-            "[year]-[month]-[day]T[hour padding:zero]:[minute]:[second]"
-        ))
-        .unwrap();
-    format_historical_fraction(base, value.nanosecond())
+pub(crate) fn format_wire_datetime(value: &::time::PrimitiveDateTime) -> Result<String, String> {
+    let description = match fractional_digits(value.nanosecond()) {
+        None => ::time::macros::format_description!("[year]-[month]-[day]T[hour padding:zero]:[minute]:[second]"),
+        Some(3) => ::time::macros::format_description!(
+            "[year]-[month]-[day]T[hour padding:zero]:[minute]:[second].[subsecond digits:3]"
+        ),
+        Some(6) => ::time::macros::format_description!(
+            "[year]-[month]-[day]T[hour padding:zero]:[minute]:[second].[subsecond digits:6]"
+        ),
+        _ => ::time::macros::format_description!(
+            "[year]-[month]-[day]T[hour padding:zero]:[minute]:[second].[subsecond digits:9]"
+        ),
+    };
+    value.format(&description).map_err(|error| error.to_string())
 }
 
-/// Formats local date-time using the spelling emitted by the initial `time`
-/// migration.
+/// Formats a local date-time using the baseline runtime's shortest exact
+/// spelling.
 ///
 /// # Parameters
 ///
@@ -600,23 +673,18 @@ pub(crate) fn format_wire_datetime(value: &::time::PrimitiveDateTime) -> String 
 ///
 /// # Returns
 ///
-/// The local date-time in the fractional-second spelling emitted by the initial
-/// migration.
+/// The shortest exact date-time text.
+///
+/// # Errors
+///
+/// Returns the formatter error if the runtime cannot represent the text.
 #[cfg(feature = "time")]
-fn format_wire_datetime_initial(value: &::time::PrimitiveDateTime) -> String {
-    if value.nanosecond() == 0 {
-        value
-            .format(&::time::macros::format_description!(
-                "[year]-[month]-[day]T[hour padding:zero]:[minute]:[second]"
-            ))
-            .unwrap()
-    } else {
-        value
-            .format(&::time::macros::format_description!(
-                "[year]-[month]-[day]T[hour padding:zero]:[minute]:[second].[subsecond]"
-            ))
-            .unwrap()
-    }
+fn format_short_datetime(value: &::time::PrimitiveDateTime) -> Result<String, String> {
+    value
+        .format(&::time::macros::format_description!(
+            "[year]-[month]-[day]T[hour padding:zero]:[minute]:[second][optional [.[subsecond]]]"
+        ))
+        .map_err(|error| error.to_string())
 }
 
 /// Formats a UTC instant payload as RFC 3339 text for Wire V1.
@@ -624,16 +692,21 @@ fn format_wire_datetime_initial(value: &::time::PrimitiveDateTime) -> String {
 /// # Parameters
 ///
 /// * `value` - UTC instant value to format.
+///
+/// # Returns
+///
+/// The canonical UTC text.
+///
+/// # Errors
+///
+/// Returns the formatter error when the runtime value cannot be formatted.
 #[cfg(feature = "time")]
-pub(crate) fn format_wire_instant(value: &::time::UtcDateTime) -> String {
-    format!(
-        "{}Z",
-        format_wire_datetime(&::time::PrimitiveDateTime::new(value.date(), value.time()))
-    )
+pub(crate) fn format_wire_instant(value: &::time::UtcDateTime) -> Result<String, String> {
+    let datetime = ::time::PrimitiveDateTime::new(value.date(), value.time());
+    Ok(format_wire_datetime(&datetime)? + "Z")
 }
 
-/// Formats an instant using the spelling emitted by the initial `time`
-/// migration.
+/// Formats a UTC instant using the baseline runtime's shortest exact spelling.
 ///
 /// # Parameters
 ///
@@ -641,10 +714,44 @@ pub(crate) fn format_wire_instant(value: &::time::UtcDateTime) -> String {
 ///
 /// # Returns
 ///
-/// The instant in the RFC 3339 spelling emitted by the initial migration.
+/// The shortest exact UTC text.
+///
+/// # Errors
+///
+/// Returns the formatter error if the runtime cannot represent the text.
 #[cfg(feature = "time")]
-fn format_wire_instant_initial(value: &::time::UtcDateTime) -> String {
-    value.format(&::time::format_description::well_known::Rfc3339).unwrap()
+fn format_short_instant(value: &::time::UtcDateTime) -> Result<String, String> {
+    format_short_datetime(&::time::PrimitiveDateTime::new(value.date(), value.time())).map(|text| text + "Z")
+}
+
+/// Checks the fixed-width UTC syntax required by the Wire V1 instant adapter.
+///
+/// # Parameters
+///
+/// * `input` - Instant text to validate before runtime parsing.
+///
+/// # Returns
+///
+/// `Ok(())` for a four-digit year followed by uppercase `Z`.
+///
+/// # Errors
+///
+/// Returns a diagnostic when the text has an unsupported year or UTC suffix.
+#[cfg(feature = "time")]
+fn require_rfc3339_utc(input: &str) -> Result<(), String> {
+    let bytes = input.as_bytes();
+    if bytes.len() < 20
+        || !bytes[..4].iter().all(u8::is_ascii_digit)
+        || bytes[4] != b'-'
+        || bytes[7] != b'-'
+        || bytes[10] != b'T'
+        || bytes[13] != b':'
+        || bytes[16] != b':'
+        || bytes.last() != Some(&b'Z')
+    {
+        return Err("instant must use a four-digit UTC year and uppercase Z".to_owned());
+    }
+    Ok(())
 }
 
 #[cfg(feature = "time")]
@@ -653,9 +760,13 @@ define_time_wire!(
     instant_vec,
     [time::UtcDateTime, time::format_description::well_known::Rfc3339],
     UtcDateTime,
-    |input| UtcDateTime::parse(input, &Rfc3339).map_err(|error| error.to_string()),
+    |input| {
+        super::require_rfc3339_utc(input)?;
+        super::reject_leap_second(input, 17)?;
+        UtcDateTime::parse(input, &Rfc3339).map_err(|error| error.to_string())
+    },
     |value: &UtcDateTime| super::format_wire_instant(value),
-    |value: &UtcDateTime| super::format_wire_instant_initial(value),
+    |value: &UtcDateTime| super::format_short_instant(value),
     serde::ser::Error => |value: &UtcDateTime| {
         crate::wire::validate_instant_year(value.year())
     }

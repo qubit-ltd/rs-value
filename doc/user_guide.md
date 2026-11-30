@@ -116,10 +116,33 @@ qubit-value = { version = "0.14", default-features = false, features = ["convert
 qubit-datatype = { version = "0.16", default-features = false, features = ["converter"] }
 ```
 
+A `time` only consumer can construct and strictly read an instant without enabling conversion APIs:
+
+<!-- minimal-dependencies: time-type -->
+```toml
+[dependencies]
+qubit-value = { version = "0.14", default-features = false, features = ["time"] }
+time = { version = "^0.3", features = ["parsing"] }
+```
+
+<!-- example:time-type run -->
+```rust
+use qubit_value::Value;
+use time::UtcDateTime;
+
+let instant = UtcDateTime::parse("2026-11-30T12:00:00Z", &time::format_description::well_known::Rfc3339)?;
+let value = Value::new(instant);
+let decoded: UtcDateTime = value.get()?;
+assert_eq!(decoded, instant);
+```
+
+Earlier Chrono integrations should migrate Rust types as follows: `NaiveDate` to `time::Date`, `NaiveTime` to `time::Time`, `NaiveDateTime` to `time::PrimitiveDateTime`, and `DateTime<Utc>` to `time::UtcDateTime`. Enable the `time` feature and add `time` as a direct dependency when application code names these types.
+
 Use the following dependencies to run every example in this guide. The scenario
 itself needs only `qubit-value` with `converter` plus `qubit-datatype`; the
 additional crates support the Wire and embedded-document sections.
 
+<!-- minimal-dependencies: complete-install -->
 ```toml
 [dependencies]
 qubit-value = { version = "0.14", features = ["all"] }
@@ -178,7 +201,7 @@ used by this crate. The 25 variants are:
 | `Date` | `time::Date` | `time` | Calendar date |
 | `Time` | `time::Time` | `time` | Time of day |
 | `DateTime` | `time::PrimitiveDateTime` | `time` | Date and local time |
-| `Instant` | `time::DateTime<time::Utc>` | `time` | UTC time point |
+| `Instant` | `time::UtcDateTime` | `time` | UTC time point |
 | `BigInteger` | `num_bigint::BigInt` | `big-integer` | Arbitrary-precision integer |
 | `BigDecimal` | `bigdecimal::BigDecimal` | `big-decimal` | Exact decimal with bounded Wire scale |
 | `Duration` | `std::time::Duration` | — | Seconds/nanoseconds in Wire; text conversion is policy-driven |
@@ -287,13 +310,21 @@ With `converter`, `to` applies the shared `qubit-datatype` conversion contract.
 Use `to_with` when the default strict policy is not the policy the application
 wants.
 
+<a id="conversion-example"></a>
 <!-- example:conversion run -->
 ```rust
+use qubit_datatype::ConversionLimits;
+use qubit_datatype::ConversionPolicy;
 use qubit_value::Value;
 
 let text = Value::new("42".to_owned());
-let number: u32 = text.to()?;
+let number: u32 = text.to::<u32>()?;
 assert_eq!(number, 42);
+
+let policy = ConversionPolicy::strict();
+let limits = ConversionLimits::default();
+let bounded: u32 = text.to_with::<u32>(&policy, &limits)?;
+assert_eq!(bounded, 42);
 
 let fallback: u16 = Value::new_unset(qubit_datatype::DataType::UInt16)
     .to_or(8080u16)?;
@@ -526,6 +557,13 @@ this tightens acceptance for values that previously encoded but could not be
 decoded. Keep such values in memory or choose an explicitly versioned
 application representation before crossing a V1 boundary; normal four-digit
 years need no migration.
+For stored data produced by older versions, first use the older reader to inventory
+values and preserve each raw document or field and its location in a versioned
+application migration manifest. Validate values that the current reader can represent
+before replacing them. Evaluate `time/large-dates` for extended calendar years. Keep
+leap-second values in their original form or convert them only under an explicit
+application rule. Stop the migration by default when an exact import is impossible,
+and retain the original data for a later retry.
 
 `ValueWireEncodePreflight` uses conservative lower bounds. It now counts a
 BigDecimal coefficient as string payload, but that estimate may be smaller
@@ -1045,8 +1083,10 @@ view.
 ### `get<T>()` returns a type mismatch
 
 Inspect `value.data_type()` and use a typed getter when the source type must be
-exact. If conversion is intended, enable `converter` and call `to<T>()` with a
-policy that matches the application.
+exact. If conversion is intended, enable `converter` and call `to::<T>()` with the
+application's default strict conversion policy, or use
+`to_with::<T>(&policy, &limits)` for an explicit policy and limits. See the
+[conversion example](#conversion-example) for the complete API usage.
 
 <a id="default-values"></a>
 ### A default is not used

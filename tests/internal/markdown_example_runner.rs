@@ -117,7 +117,7 @@ pub(crate) struct Runner {
     rustdoc: OsString,
     externs: Vec<(String, PathBuf)>,
     dependency_paths: BTreeSet<PathBuf>,
-    _build_temp: TempDir,
+    _build_temp: Option<TempDir>,
 }
 
 impl Runner {
@@ -199,8 +199,14 @@ impl Runner {
         // integration test. Keep this nested build out of Cargo's shared
         // target directory so it cannot replace artifacts that those doctests
         // are compiling against.
-        let build_temp = TempDir::create()?;
-        let build_target = build_temp.path.join("target");
+        let external_target = std::env::var_os("CARGO_TARGET_DIR");
+        let build_temp = if external_target.is_none() {
+            Some(TempDir::create()?)
+        } else {
+            None
+        };
+        let build_target =
+            external_target.unwrap_or_else(|| build_temp.as_ref().unwrap().path.join("target").into_os_string());
         let build = Command::new(&cargo)
             .args([
                 "build",
@@ -211,6 +217,8 @@ impl Runner {
                 "--locked",
                 "--offline",
                 "--message-format=json",
+                "--profile",
+                "markdown-examples",
             ])
             .env("CARGO_TARGET_DIR", &build_target)
             .current_dir(root)

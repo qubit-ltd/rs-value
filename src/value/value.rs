@@ -62,7 +62,6 @@ use serde_json::Value as JsonValue;
 #[cfg(feature = "time")]
 use time::Date;
 #[cfg(feature = "time")]
-#[cfg(feature = "time")]
 use time::PrimitiveDateTime;
 #[cfg(feature = "time")]
 use time::Time;
