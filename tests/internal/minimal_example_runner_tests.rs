@@ -28,17 +28,13 @@ struct Profile {
     dependencies: &'static [&'static str],
 }
 
+type CanonicalDeclarations = BTreeMap<String, (String, Vec<String>, bool)>;
+
 const PROFILES: &[Profile] = &[
     Profile {
         id: "quick-start",
-        examples: [
-            ("README.md", "quick-start"),
-            ("README.zh_CN.md", "quick-start"),
-        ],
-        dependencies: &[
-            "qubit-value|0.14|converter|false",
-            "qubit-datatype|0.16||false",
-        ],
+        examples: [("README.md", "quick-start"), ("README.zh_CN.md", "quick-start")],
+        dependencies: &["qubit-value|0.14|converter|false", "qubit-datatype|0.16||false"],
     },
     Profile {
         id: "time-type",
@@ -65,10 +61,7 @@ const PROFILES: &[Profile] = &[
             ("doc/user_guide.md", "natural-json"),
             ("doc/user_guide.zh_CN.md", "natural-json"),
         ],
-        dependencies: &[
-            "qubit-value|0.14|natural-json|false",
-            "qubit-datatype|0.16||false",
-        ],
+        dependencies: &["qubit-value|0.14|natural-json|false", "qubit-datatype|0.16||false"],
     },
     Profile {
         id: "redacted-output",
@@ -87,8 +80,7 @@ pub(crate) fn run_minimal_examples(
     documents: &[(&str, BTreeMap<String, MarkdownExample>)],
 ) -> Result<(), String> {
     let temp_root = temp_root();
-    fs::create_dir_all(&temp_root)
-        .map_err(|error| format!("cannot create {}: {error}", temp_root.display()))?;
+    fs::create_dir_all(&temp_root).map_err(|error| format!("cannot create {}: {error}", temp_root.display()))?;
     let result: Result<(), String> = (|| {
         for profile in PROFILES {
             let declarations = profile_declarations(root, profile)?;
@@ -98,12 +90,7 @@ pub(crate) fn run_minimal_examples(
                     .iter()
                     .find(|(path, _)| *path == document)
                     .map(|(_, examples)| examples)
-                    .ok_or_else(|| {
-                        format!(
-                            "{document}: minimal profile `{}` has no extracted document",
-                            profile.id
-                        )
-                    })?;
+                    .ok_or_else(|| format!("{document}: minimal profile `{}` has no extracted document", profile.id))?;
                 let example = extracted.get(example_id).ok_or_else(|| {
                     format!(
                         "{document}: minimal profile `{}` is missing example `{example_id}`",
@@ -119,13 +106,9 @@ pub(crate) fn run_minimal_examples(
     })();
     if let Err(error) = result {
         // A failed fixture is intentionally retained for diagnosis.
-        return Err(format!(
-            "{error}\nfixture retained at {}",
-            temp_root.display()
-        ));
+        return Err(format!("{error}\nfixture retained at {}", temp_root.display()));
     }
-    fs::remove_dir_all(&temp_root)
-        .map_err(|error| format!("cannot remove {}: {error}", temp_root.display()))?;
+    fs::remove_dir_all(&temp_root).map_err(|error| format!("cannot remove {}: {error}", temp_root.display()))?;
     Ok(())
 }
 
@@ -134,8 +117,7 @@ pub(crate) fn run_minimal_examples(
 fn profile_declarations(root: &Path, profile: &Profile) -> Result<String, String> {
     let mut blocks = Vec::new();
     for (document, _) in profile.examples {
-        let text = fs::read_to_string(root.join(document))
-            .map_err(|error| format!("{document}: {error}"))?;
+        let text = fs::read_to_string(root.join(document)).map_err(|error| format!("{document}: {error}"))?;
         let block = marked_toml_block(&text, profile.id).ok_or_else(|| {
             format!(
                 "{document}: missing marked TOML dependencies for profile `{}`",
@@ -153,16 +135,14 @@ fn profile_declarations(root: &Path, profile: &Profile) -> Result<String, String
 /// language blocks.
 fn matching_blocks(profile: &str, blocks: &[String]) -> Result<String, String> {
     let first = blocks.first().ok_or("profile has no language documents")?;
-    let expected = canonical_declarations(first)
-        .ok_or_else(|| format!("profile `{profile}` has invalid dependency TOML"))?;
+    let expected =
+        canonical_declarations(first).ok_or_else(|| format!("profile `{profile}` has invalid dependency TOML"))?;
     if blocks
         .iter()
         .skip(1)
         .any(|block| canonical_declarations(block).as_ref() != Some(&expected))
     {
-        return Err(format!(
-            "bilingual dependency blocks differ for profile `{profile}`"
-        ));
+        return Err(format!("bilingual dependency blocks differ for profile `{profile}`"));
     }
     Ok(first.clone())
 }
@@ -178,8 +158,9 @@ fn marked_toml_block(document: &str, profile: &str) -> Option<String> {
     Some(body.split_once("```")?.0.trim().to_owned())
 }
 
-/// Canonicalizes declaration fields so semantically equal caret spellings compare equally.
-fn canonical_declarations(block: &str) -> Option<BTreeMap<String, (String, Vec<String>, bool)>> {
+/// Canonicalizes declaration fields so semantically equal caret spellings
+/// compare equally.
+fn canonical_declarations(block: &str) -> Option<CanonicalDeclarations> {
     let mut result = BTreeMap::new();
     let mut in_dependencies = false;
     for line in block.lines().map(str::trim).filter(|line| !line.is_empty()) {
@@ -196,10 +177,7 @@ fn canonical_declarations(block: &str) -> Option<BTreeMap<String, (String, Vec<S
         if result.contains_key(&name) {
             return None;
         }
-        result.insert(
-            name,
-            (normalize_version_requirement(&version)?, features, defaults),
-        );
+        result.insert(name, (normalize_version_requirement(&version)?, features, defaults));
     }
     Some(result)
 }
@@ -215,37 +193,19 @@ fn validate_declarations(profile: &Profile, block: &str) -> Result<(), String> {
             continue;
         }
         if !in_dependencies {
-            return Err(format!(
-                "profile `{}` TOML must begin with [dependencies]",
-                profile.id
-            ));
+            return Err(format!("profile `{}` TOML must begin with [dependencies]", profile.id));
         }
-        let (name, value) = line.split_once('=').ok_or_else(|| {
-            format!(
-                "profile `{}` has invalid dependency line `{line}`",
-                profile.id
-            )
-        })?;
+        let (name, value) = line
+            .split_once('=')
+            .ok_or_else(|| format!("profile `{}` has invalid dependency line `{line}`", profile.id))?;
         let (version, features, default_features) = parse_inline_dependency(value.trim())
-            .ok_or_else(|| {
-                format!(
-                    "profile `{}` has invalid inline dependency `{line}`",
-                    profile.id
-                )
-            })?;
+            .ok_or_else(|| format!("profile `{}` has invalid inline dependency `{line}`", profile.id))?;
         let name = name.trim().to_owned();
         if parsed.contains_key(&name) {
-            return Err(format!(
-                "profile `{}` repeats dependency `{name}`",
-                profile.id
-            ));
+            return Err(format!("profile `{}` repeats dependency `{name}`", profile.id));
         }
-        let version = normalize_version_requirement(&version).ok_or_else(|| {
-            format!(
-                "profile `{}` has invalid version requirement `{version}`",
-                profile.id
-            )
-        })?;
+        let version = normalize_version_requirement(&version)
+            .ok_or_else(|| format!("profile `{}` has invalid version requirement `{version}`", profile.id))?;
         parsed.insert(name, (version, features, default_features));
     }
     let expected: BTreeMap<String, (String, Vec<String>, bool)> = profile
@@ -265,11 +225,7 @@ fn validate_declarations(profile: &Profile, block: &str) -> Result<(), String> {
             let defaults = fields.next().unwrap() == "true";
             (
                 name,
-                (
-                    normalize_version_requirement(&version).unwrap(),
-                    features,
-                    defaults,
-                ),
+                (normalize_version_requirement(&version).unwrap(), features, defaults),
             )
         })
         .collect();
@@ -282,7 +238,8 @@ fn validate_declarations(profile: &Profile, block: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Parses Cargo-compatible semver requirements, treating omitted caret operators as implicit carets.
+/// Parses Cargo-compatible semver requirements, treating omitted caret
+/// operators as implicit carets.
 fn normalize_version_requirement(value: &str) -> Option<String> {
     let normalized = if value
         .chars()
@@ -342,11 +299,7 @@ fn check_consumer(
     example: &MarkdownExample,
     declarations: &str,
 ) -> Result<(), String> {
-    let bin = format!(
-        "{}_{}",
-        profile.replace('-', "_"),
-        language_suffix(document)
-    );
+    let bin = format!("{}_{}", profile.replace('-', "_"), language_suffix(document));
     let fixture = temp_root.join(profile).join(language_suffix(document));
     fs::create_dir_all(fixture.join("src/bin")).map_err(|error| error.to_string())?;
     let dependency_block = local_dependency_block(root, declarations)?;
@@ -401,17 +354,12 @@ fn check_profile(
     let manifest = consumer_manifest(root, profile, declarations)?;
     fs::write(fixture.join("Cargo.toml"), manifest).map_err(|error| error.to_string())?;
     for (document, example) in examples {
-        let bin = format!(
-            "{}_{}",
-            profile.replace('-', "_"),
-            language_suffix(document)
-        );
+        let bin = format!("{}_{}", profile.replace('-', "_"), language_suffix(document));
         let source = format!(
             "fn main() -> Result<(), Box<dyn std::error::Error>> {{\n{}\nOk(())\n}}\n",
             example.source
         );
-        fs::write(fixture.join("src/bin").join(format!("{bin}.rs")), source)
-            .map_err(|error| error.to_string())?;
+        fs::write(fixture.join("src/bin").join(format!("{bin}.rs")), source).map_err(|error| error.to_string())?;
     }
     check_local_package_sources(root, &fixture.join("Cargo.toml"))?;
     let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
@@ -451,17 +399,12 @@ fn consumer_manifest(root: &Path, profile: &str, declarations: &str) -> Result<S
     Ok(manifest)
 }
 
-/// Verifies that isolated consumer metadata resolves qubit packages from the same source checkouts.
+/// Verifies that isolated consumer metadata resolves qubit packages from the
+/// same source checkouts.
 fn check_local_package_sources(root: &Path, manifest: &Path) -> Result<(), String> {
     let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
     let output = Command::new(cargo)
-        .args([
-            "metadata",
-            "--offline",
-            "--format-version",
-            "1",
-            "--manifest-path",
-        ])
+        .args(["metadata", "--offline", "--format-version", "1", "--manifest-path"])
         .arg(manifest)
         .current_dir(root)
         .output()
@@ -515,16 +458,9 @@ fn local_dependency_block(root: &Path, declarations: &str) -> Result<String, Str
         .ok_or("qubit-value root has no parent for sibling qubit-datatype")?
         .join("rs-datatype");
     let value_path = toml_string(root.to_str().ok_or("local qubit-value path is not UTF-8")?);
-    let datatype_path = toml_string(
-        datatype_root
-            .to_str()
-            .ok_or("local qubit-datatype path is not UTF-8")?,
-    );
+    let datatype_path = toml_string(datatype_root.to_str().ok_or("local qubit-datatype path is not UTF-8")?);
     Ok(declarations
-        .replace(
-            "qubit-value = {",
-            &format!("qubit-value = {{ path = {value_path},"),
-        )
+        .replace("qubit-value = {", &format!("qubit-value = {{ path = {value_path},"))
         .replace(
             "qubit-datatype = {",
             &format!("qubit-datatype = {{ path = {datatype_path},"),
@@ -552,15 +488,8 @@ fn check_negative_examples(root: &Path, temp_root: &Path) -> Result<(), String> 
             mode: ExampleMode::Run,
             source: source.to_owned(),
         };
-        let error = check_consumer(
-            root,
-            temp_root,
-            "quick-start",
-            "README.md",
-            &example,
-            QUICK_START,
-        )
-        .expect_err("negative isolated consumers must fail to compile");
+        let error = check_consumer(root, temp_root, "quick-start", "README.md", &example, QUICK_START)
+            .expect_err("negative isolated consumers must fail to compile");
         if !error.contains(expected) {
             return Err(format!(
                 "negative example `{id}` failed for an unexpected reason: {error}"
@@ -575,11 +504,7 @@ fn check_negative_examples(root: &Path, temp_root: &Path) -> Result<(), String> 
 #[must_use]
 #[inline]
 fn language_suffix(document: &str) -> &'static str {
-    if document.ends_with("zh_CN.md") {
-        "zh"
-    } else {
-        "en"
-    }
+    if document.ends_with("zh_CN.md") { "zh" } else { "en" }
 }
 
 /// Quotes a local path as a TOML basic string, escaping delimiters and control
@@ -604,10 +529,7 @@ fn temp_root() -> PathBuf {
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
         .as_nanos();
-    std::env::temp_dir().join(format!(
-        "qubit-value-minimal-examples-{}-{nanos}",
-        std::process::id()
-    ))
+    std::env::temp_dir().join(format!("qubit-value-minimal-examples-{}-{nanos}", std::process::id()))
 }
 
 #[cfg(test)]
@@ -644,10 +566,7 @@ mod tests {
         assert_eq!(value["path"].as_str(), Some(root.to_str().unwrap()));
         assert_eq!(value["version"].as_str(), Some("0.14"));
         assert_eq!(value["default-features"].as_bool(), Some(false));
-        assert_eq!(
-            value["features"].as_array().unwrap()[0].as_str(),
-            Some("converter")
-        );
+        assert_eq!(value["features"].as_array().unwrap()[0].as_str(), Some("converter"));
         assert!(!parsed.contains_key("patch"));
     }
 
@@ -690,21 +609,13 @@ mod tests {
                 r#"{ version = "0.13", default-features = "false" }"#,
                 None,
             ),
-            (
-                "non-array features",
-                r#"{ version = "0.13", features = "json" }"#,
-                None,
-            ),
+            ("non-array features", r#"{ version = "0.13", features = "json" }"#, None),
             (
                 "non-string feature",
                 r#"{ version = "0.13", features = ["json", 1] }"#,
                 None,
             ),
-            (
-                "unknown key",
-                r#"{ version = "0.13", optional = true }"#,
-                None,
-            ),
+            ("unknown key", r#"{ version = "0.13", optional = true }"#, None),
             (
                 "unterminated array",
                 r#"{ version = "0.13", features = ["json" }"#,
@@ -753,10 +664,8 @@ mod tests {
 
     #[test]
     fn test_version_requirements_compare_semantically() {
-        let implicit =
-            "[dependencies]\nqubit-value = { version = \"0.16\", default-features = false }";
-        let explicit =
-            "[dependencies]\nqubit-value = { version = \"^0.16\", default-features = false }";
+        let implicit = "[dependencies]\nqubit-value = { version = \"0.16\", default-features = false }";
+        let explicit = "[dependencies]\nqubit-value = { version = \"^0.16\", default-features = false }";
         assert!(super::matching_blocks("versions", &[implicit.into(), explicit.into()]).is_ok());
         assert!(super::normalize_version_requirement("=0.16.0").is_some());
         assert!(super::normalize_version_requirement("not-a-version").is_none());
@@ -765,8 +674,7 @@ mod tests {
             examples: [("README.md", "example"), ("README.zh_CN.md", "example")],
             dependencies: &["qubit-value|0.16||false"],
         };
-        let differing =
-            "[dependencies]\nqubit-value = { version = \"=0.16.0\", default-features = false }";
+        let differing = "[dependencies]\nqubit-value = { version = \"=0.16.0\", default-features = false }";
         assert!(super::validate_declarations(&profile, differing).is_err());
         let duplicate = "[dependencies]\nqubit-value = { version = \"0.16\" }\nqubit-value = { version = \"0.16\" }";
         assert!(
@@ -795,8 +703,7 @@ mod tests {
                 "serde_json|1.0||true",
             ],
         };
-        let result =
-            super::profile_declarations(std::path::Path::new(env!("CARGO_MANIFEST_DIR")), &profile);
+        let result = super::profile_declarations(std::path::Path::new(env!("CARGO_MANIFEST_DIR")), &profile);
         assert!(result.is_ok(), "{result:?}");
     }
 
@@ -806,17 +713,10 @@ mod tests {
         assert!(super::matching_blocks("quick-start", &["a".into(), "b".into()]).is_err());
         let profile = super::Profile {
             id: "quick-start",
-            examples: [
-                ("README.md", "quick-start"),
-                ("README.zh_CN.md", "quick-start"),
-            ],
-            dependencies: &[
-                "qubit-value|0.14|converter|false",
-                "qubit-datatype|0.16||false",
-            ],
+            examples: [("README.md", "quick-start"), ("README.zh_CN.md", "quick-start")],
+            dependencies: &["qubit-value|0.14|converter|false", "qubit-datatype|0.16||false"],
         };
-        let result =
-            super::profile_declarations(std::path::Path::new(env!("CARGO_MANIFEST_DIR")), &profile);
+        let result = super::profile_declarations(std::path::Path::new(env!("CARGO_MANIFEST_DIR")), &profile);
         assert!(result.is_ok(), "{result:?}");
     }
 }

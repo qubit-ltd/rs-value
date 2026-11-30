@@ -126,11 +126,7 @@ pub(crate) const fn is_valid_big_decimal_scale(scale: i64) -> bool {
 ///
 /// Returns `D::Error` for deserialization, parsing, or non-canonical text.
 #[cfg(feature = "url")]
-fn deserialize_canonical<'de, D, T, P, F>(
-    deserializer: D,
-    parse: P,
-    format: F,
-) -> Result<T, D::Error>
+fn deserialize_canonical<'de, D, T, P, F>(deserializer: D, parse: P, format: F) -> Result<T, D::Error>
 where
     D: Deserializer<'de>,
     P: FnOnce(&str) -> Result<T, String>,
@@ -167,11 +163,7 @@ where
 ///
 /// Returns `D::Error` for deserialization, parsing, or non-canonical text.
 #[cfg(feature = "url")]
-fn deserialize_canonical_vec<'de, D, T, P, F>(
-    deserializer: D,
-    parse: P,
-    format: F,
-) -> Result<Vec<T>, D::Error>
+fn deserialize_canonical_vec<'de, D, T, P, F>(deserializer: D, parse: P, format: F) -> Result<Vec<T>, D::Error>
 where
     D: Deserializer<'de>,
     P: Fn(&str) -> Result<T, String>,
@@ -187,13 +179,34 @@ where
     .deserialize(deserializer)
 }
 
+/// Decodes a temporal string and accepts its canonical or known baseline
+/// spelling.
+///
+/// # Type Parameters
+///
+/// * `'de` - Lifetime of the deserializer input.
+/// * `D` - Deserializer implementation.
+/// * `T` - Runtime temporal value type.
+/// * `P` - Parser callback type.
+/// * `F` - Canonical formatter callback type.
+/// * `A` - Baseline formatter callback type.
+///
+/// # Parameters
+///
+/// * `deserializer` - Source of the temporal string.
+/// * `parse` - Converts the source text into its runtime value.
+/// * `format` - Produces the canonical V1 text for the decoded value.
+/// * `alternate` - Produces the accepted baseline text for the decoded value.
+///
+/// # Returns
+///
+/// The parsed temporal value.
+///
+/// # Errors
+///
+/// Returns the deserializer error when parsing or canonical validation fails.
 #[cfg(feature = "time")]
-fn deserialize_temporal<'de, D, T, P, F, A>(
-    deserializer: D,
-    parse: P,
-    format: F,
-    alternate: A,
-) -> Result<T, D::Error>
+fn deserialize_temporal<'de, D, T, P, F, A>(deserializer: D, parse: P, format: F, alternate: A) -> Result<T, D::Error>
 where
     D: Deserializer<'de>,
     P: FnOnce(&str) -> Result<T, String>,
@@ -202,14 +215,38 @@ where
 {
     let input = String::deserialize(deserializer)?;
     let value = parse(&input).map_err(D::Error::custom)?;
-    if format(&value).map_err(D::Error::custom)? != input
-        && alternate(&value).map_err(D::Error::custom)? != input
-    {
+    if format(&value).map_err(D::Error::custom)? != input && alternate(&value).map_err(D::Error::custom)? != input {
         return Err(D::Error::custom("non-canonical V1 string payload"));
     }
     Ok(value)
 }
 
+/// Decodes a sequence of temporal strings with canonical or baseline
+/// validation.
+///
+/// # Type Parameters
+///
+/// * `'de` - Lifetime of the deserializer input.
+/// * `D` - Deserializer implementation.
+/// * `T` - Runtime temporal value type.
+/// * `P` - Parser callback type.
+/// * `F` - Canonical formatter callback type.
+/// * `A` - Baseline formatter callback type.
+///
+/// # Parameters
+///
+/// * `deserializer` - Source of the temporal string sequence.
+/// * `parse` - Converts each source string into its runtime value.
+/// * `format` - Produces canonical V1 text for each decoded value.
+/// * `alternate` - Produces accepted baseline text for each decoded value.
+///
+/// # Returns
+///
+/// The decoded temporal values in source order.
+///
+/// # Errors
+///
+/// Returns a deserializer error when any string cannot be parsed or validated.
 #[cfg(feature = "time")]
 fn deserialize_temporal_vec<'de, D, T, P, F, A>(
     deserializer: D,
@@ -233,6 +270,27 @@ where
     .deserialize(deserializer)
 }
 
+/// Serializes one temporal value as its canonical V1 string.
+///
+/// # Type Parameters
+///
+/// * `S` - Serializer implementation.
+/// * `T` - Runtime temporal value type.
+/// * `F` - Canonical formatter callback type.
+///
+/// # Parameters
+///
+/// * `value` - Temporal value to serialize.
+/// * `serializer` - Destination serializer.
+/// * `format` - Produces canonical V1 text for the value.
+///
+/// # Returns
+///
+/// The serializer's success value.
+///
+/// # Errors
+///
+/// Returns a serialization error if formatting or serialization fails.
 #[cfg(feature = "time")]
 fn serialize_temporal<S, T, F>(value: &T, serializer: S, format: F) -> Result<S::Ok, S::Error>
 where
@@ -242,12 +300,29 @@ where
     serializer.serialize_str(&format(value).map_err(S::Error::custom)?)
 }
 
+/// Serializes temporal values as a sequence of canonical V1 strings.
+///
+/// # Type Parameters
+///
+/// * `S` - Serializer implementation.
+/// * `T` - Runtime temporal value type.
+/// * `F` - Canonical formatter callback type.
+///
+/// # Parameters
+///
+/// * `values` - Temporal values to serialize in order.
+/// * `serializer` - Destination sequence serializer.
+/// * `format` - Produces canonical V1 text for each value.
+///
+/// # Returns
+///
+/// The serializer's success value.
+///
+/// # Errors
+///
+/// Returns a serialization error if formatting or sequence serialization fails.
 #[cfg(feature = "time")]
-fn serialize_temporal_vec<S, T, F>(
-    values: &[T],
-    serializer: S,
-    format: F,
-) -> Result<S::Ok, S::Error>
+fn serialize_temporal_vec<S, T, F>(values: &[T], serializer: S, format: F) -> Result<S::Ok, S::Error>
 where
     S: Serializer,
     F: Fn(&T) -> Result<String, String>,
@@ -260,6 +335,20 @@ where
     sequence.end()
 }
 
+/// Rejects a seconds field that the runtime cannot represent as a leap second.
+///
+/// # Parameters
+///
+/// * `input` - Temporal text being parsed.
+/// * `second_start` - Byte offset of the two-digit seconds field.
+///
+/// # Returns
+///
+/// `Ok(())` when the field is not `60`.
+///
+/// # Errors
+///
+/// Returns a diagnostic when the input contains a leap second.
 #[cfg(feature = "time")]
 fn reject_leap_second(input: &str, second_start: usize) -> Result<(), String> {
     if input.as_bytes().get(second_start..second_start + 2) == Some(b"60") {
@@ -410,11 +499,8 @@ define_time_wire!(
     date_vec,
     [time::Date],
     Date,
-    |input| Date::parse(
-        input,
-        &::time::macros::format_description!("[year]-[month]-[day]")
-    )
-    .map_err(|error| error.to_string()),
+    |input| Date::parse(input, &::time::macros::format_description!("[year]-[month]-[day]"))
+        .map_err(|error| error.to_string()),
     |value: &Date| super::format_wire_date(value),
     |value: &Date| super::format_wire_date(value)
 );
@@ -429,9 +515,7 @@ define_time_wire!(
         super::reject_leap_second(input, 6)?;
         Time::parse(
             input,
-            &::time::macros::format_description!(
-                "[hour padding:zero]:[minute]:[second][optional [.[subsecond]]]"
-            ),
+            &::time::macros::format_description!("[hour padding:zero]:[minute]:[second][optional [.[subsecond]]]"),
         )
         .map_err(|error| error.to_string())
     },
@@ -447,21 +531,35 @@ define_time_wire!(
     PrimitiveDateTime,
     |input| {
         super::reject_leap_second(input, 17)?;
-        PrimitiveDateTime::parse(input, &::time::macros::format_description!(
-            "[year]-[month]-[day]T[hour padding:zero]:[minute]:[second][optional [.[subsecond]]]"
-        )).map_err(|error| error.to_string())
+        PrimitiveDateTime::parse(
+            input,
+            &::time::macros::format_description!(
+                "[year]-[month]-[day]T[hour padding:zero]:[minute]:[second][optional [.[subsecond]]]"
+            ),
+        )
+        .map_err(|error| error.to_string())
     },
     |value: &PrimitiveDateTime| super::format_wire_datetime(value),
     |value: &PrimitiveDateTime| super::format_short_datetime(value)
 );
 
+/// Selects the canonical fractional precision for a nanosecond value.
+///
+/// # Parameters
+///
+/// * `nanosecond` - Nanoseconds within the current second.
+///
+/// # Returns
+///
+/// `None` for an integral second, otherwise the smallest exact precision of 3,
+/// 6, or 9 digits.
 #[cfg(feature = "time")]
 pub(crate) fn fractional_digits(nanosecond: u32) -> Option<u8> {
     if nanosecond == 0 {
         None
-    } else if nanosecond % 1_000_000 == 0 {
+    } else if nanosecond.is_multiple_of(1_000_000) {
         Some(3)
-    } else if nanosecond % 1_000 == 0 {
+    } else if nanosecond.is_multiple_of(1_000) {
         Some(6)
     } else {
         Some(9)
@@ -485,21 +583,27 @@ pub(crate) fn fractional_digits(nanosecond: u32) -> Option<u8> {
 pub(crate) fn format_wire_time(value: &::time::Time) -> Result<String, String> {
     let description = match fractional_digits(value.nanosecond()) {
         None => ::time::macros::format_description!("[hour padding:zero]:[minute]:[second]"),
-        Some(3) => ::time::macros::format_description!(
-            "[hour padding:zero]:[minute]:[second].[subsecond digits:3]"
-        ),
-        Some(6) => ::time::macros::format_description!(
-            "[hour padding:zero]:[minute]:[second].[subsecond digits:6]"
-        ),
-        _ => ::time::macros::format_description!(
-            "[hour padding:zero]:[minute]:[second].[subsecond digits:9]"
-        ),
+        Some(3) => ::time::macros::format_description!("[hour padding:zero]:[minute]:[second].[subsecond digits:3]"),
+        Some(6) => ::time::macros::format_description!("[hour padding:zero]:[minute]:[second].[subsecond digits:6]"),
+        _ => ::time::macros::format_description!("[hour padding:zero]:[minute]:[second].[subsecond digits:9]"),
     };
-    value
-        .format(&description)
-        .map_err(|error| error.to_string())
+    value.format(&description).map_err(|error| error.to_string())
 }
 
+/// Formats a time using the baseline runtime's shortest exact fractional
+/// spelling.
+///
+/// # Parameters
+///
+/// * `value` - Time value to format.
+///
+/// # Returns
+///
+/// The shortest exact time text.
+///
+/// # Errors
+///
+/// Returns the formatter error if the runtime cannot represent the text.
 #[cfg(feature = "time")]
 fn format_short_time(value: &::time::Time) -> Result<String, String> {
     value
@@ -529,7 +633,8 @@ pub(crate) fn format_wire_date(value: &::time::Date) -> Result<String, String> {
         .map_err(|error| error.to_string())
 }
 
-/// Formats a local date-time payload using the Wire V1 canonical representation.
+/// Formats a local date-time payload using the Wire V1 canonical
+/// representation.
 ///
 /// # Parameters
 ///
@@ -545,9 +650,7 @@ pub(crate) fn format_wire_date(value: &::time::Date) -> Result<String, String> {
 #[cfg(feature = "time")]
 pub(crate) fn format_wire_datetime(value: &::time::PrimitiveDateTime) -> Result<String, String> {
     let description = match fractional_digits(value.nanosecond()) {
-        None => ::time::macros::format_description!(
-            "[year]-[month]-[day]T[hour padding:zero]:[minute]:[second]"
-        ),
+        None => ::time::macros::format_description!("[year]-[month]-[day]T[hour padding:zero]:[minute]:[second]"),
         Some(3) => ::time::macros::format_description!(
             "[year]-[month]-[day]T[hour padding:zero]:[minute]:[second].[subsecond digits:3]"
         ),
@@ -558,11 +661,23 @@ pub(crate) fn format_wire_datetime(value: &::time::PrimitiveDateTime) -> Result<
             "[year]-[month]-[day]T[hour padding:zero]:[minute]:[second].[subsecond digits:9]"
         ),
     };
-    value
-        .format(&description)
-        .map_err(|error| error.to_string())
+    value.format(&description).map_err(|error| error.to_string())
 }
 
+/// Formats a local date-time using the baseline runtime's shortest exact
+/// spelling.
+///
+/// # Parameters
+///
+/// * `value` - Local date-time value to format.
+///
+/// # Returns
+///
+/// The shortest exact date-time text.
+///
+/// # Errors
+///
+/// Returns the formatter error if the runtime cannot represent the text.
 #[cfg(feature = "time")]
 fn format_short_datetime(value: &::time::PrimitiveDateTime) -> Result<String, String> {
     value
@@ -591,12 +706,37 @@ pub(crate) fn format_wire_instant(value: &::time::UtcDateTime) -> Result<String,
     Ok(format_wire_datetime(&datetime)? + "Z")
 }
 
+/// Formats a UTC instant using the baseline runtime's shortest exact spelling.
+///
+/// # Parameters
+///
+/// * `value` - UTC instant value to format.
+///
+/// # Returns
+///
+/// The shortest exact UTC text.
+///
+/// # Errors
+///
+/// Returns the formatter error if the runtime cannot represent the text.
 #[cfg(feature = "time")]
 fn format_short_instant(value: &::time::UtcDateTime) -> Result<String, String> {
-    format_short_datetime(&::time::PrimitiveDateTime::new(value.date(), value.time()))
-        .map(|text| text + "Z")
+    format_short_datetime(&::time::PrimitiveDateTime::new(value.date(), value.time())).map(|text| text + "Z")
 }
 
+/// Checks the fixed-width UTC syntax required by the Wire V1 instant adapter.
+///
+/// # Parameters
+///
+/// * `input` - Instant text to validate before runtime parsing.
+///
+/// # Returns
+///
+/// `Ok(())` for a four-digit year followed by uppercase `Z`.
+///
+/// # Errors
+///
+/// Returns a diagnostic when the text has an unsupported year or UTC suffix.
 #[cfg(feature = "time")]
 fn require_rfc3339_utc(input: &str) -> Result<(), String> {
     let bytes = input.as_bytes();
@@ -1030,9 +1170,9 @@ pub(crate) mod big_decimal_vec {
     where
         D: Deserializer<'de>,
     {
-        ValidatedSequenceVisitor::<BigDecimalPayload, BigDecimal, _>::new(
-            |value: BigDecimalPayload| value.try_into().map_err(str::to_owned),
-        )
+        ValidatedSequenceVisitor::<BigDecimalPayload, BigDecimal, _>::new(|value: BigDecimalPayload| {
+            value.try_into().map_err(str::to_owned)
+        })
         .deserialize(deserializer)
     }
 }

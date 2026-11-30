@@ -2,6 +2,8 @@
 //    Copyright (c) 2025 - 2026 Haixing Hu.
 //
 //    SPDX-License-Identifier: Apache-2.0
+//
+//    Licensed under the Apache License, Version 2.0.
 // =============================================================================
 
 //! Single scalar appends reuse existing vector capacity.
@@ -13,7 +15,7 @@ use crate::ValueContainer;
 use crate::tests::allocation_support::measure_allocations;
 
 #[test]
-fn multi_values_push_int32_does_not_allocate() {
+fn test_multi_values_push_int32_reuses_capacity_without_allocating() {
     let mut storage = Vec::with_capacity(3);
     storage.push(1);
     let mut values = MultiValues::from(storage);
@@ -28,7 +30,7 @@ fn multi_values_push_int32_does_not_allocate() {
 }
 
 #[test]
-fn multi_values_push_string_does_not_allocate() {
+fn test_multi_values_push_string_reuses_capacity_without_allocating() {
     let mut storage = Vec::with_capacity(3);
     storage.push("first".to_owned());
     let mut values = MultiValues::from(storage);
@@ -46,7 +48,7 @@ fn multi_values_push_string_does_not_allocate() {
 }
 
 #[test]
-fn value_container_add_int32_does_not_allocate() {
+fn test_value_container_add_int32_reuses_capacity_without_allocating() {
     let mut storage = Vec::with_capacity(3);
     storage.push(1);
     let mut values = ValueContainer::from(storage);
@@ -57,14 +59,11 @@ fn value_container_add_int32_does_not_allocate() {
     assert!(result.is_ok());
     assert_eq!((allocations, bytes), (0, 0));
     assert_eq!(values.data_type(), DataType::Int32);
-    assert_eq!(
-        values.as_collection().unwrap().get_int32s().unwrap(),
-        &[1, 2]
-    );
+    assert_eq!(values.as_collection().unwrap().get_int32s().unwrap(), &[1, 2]);
 }
 
 #[test]
-fn value_container_add_string_does_not_allocate() {
+fn test_value_container_add_string_reuses_capacity_without_allocating() {
     let mut storage = Vec::with_capacity(3);
     storage.push("first".to_owned());
     let mut values = ValueContainer::from(storage);

@@ -60,32 +60,48 @@ macro_rules! check_projection_number {
 
 /// Formats a temporal value for Natural JSON using the runtime's full year
 /// domain and the shared V1 fractional precision rule.
+///
+/// # Parameters
+///
+/// * `value` - Time value whose clock fields and nanosecond precision are
+///   rendered.
+///
+/// # Returns
+///
+/// The formatted time text used by Natural JSON.
+///
+/// # Errors
+///
+/// Returns the runtime formatter diagnostic when the time cannot be rendered.
 #[cfg(feature = "time")]
 fn format_natural_time(value: &::time::Time) -> Result<String, String> {
     let description = match crate::wire::fractional_digits(value.nanosecond()) {
         None => ::time::macros::format_description!("[hour padding:zero]:[minute]:[second]"),
-        Some(3) => ::time::macros::format_description!(
-            "[hour padding:zero]:[minute]:[second].[subsecond digits:3]"
-        ),
-        Some(6) => ::time::macros::format_description!(
-            "[hour padding:zero]:[minute]:[second].[subsecond digits:6]"
-        ),
-        _ => ::time::macros::format_description!(
-            "[hour padding:zero]:[minute]:[second].[subsecond digits:9]"
-        ),
+        Some(3) => ::time::macros::format_description!("[hour padding:zero]:[minute]:[second].[subsecond digits:3]"),
+        Some(6) => ::time::macros::format_description!("[hour padding:zero]:[minute]:[second].[subsecond digits:6]"),
+        _ => ::time::macros::format_description!("[hour padding:zero]:[minute]:[second].[subsecond digits:9]"),
     };
-    value
-        .format(&description)
-        .map_err(|error| error.to_string())
+    value.format(&description).map_err(|error| error.to_string())
 }
 
 /// Formats a local date-time for Natural JSON with its presentation separator.
+///
+/// # Parameters
+///
+/// * `value` - Local date-time whose calendar and clock fields are rendered.
+///
+/// # Returns
+///
+/// The formatted local date-time text used by Natural JSON.
+///
+/// # Errors
+///
+/// Returns the runtime formatter diagnostic when the date-time cannot be
+/// rendered.
 #[cfg(feature = "time")]
 fn format_natural_datetime(value: &::time::PrimitiveDateTime) -> Result<String, String> {
     let description = match crate::wire::fractional_digits(value.nanosecond()) {
-        None => ::time::macros::format_description!(
-            "[year]-[month]-[day] [hour padding:zero]:[minute]:[second]"
-        ),
+        None => ::time::macros::format_description!("[year]-[month]-[day] [hour padding:zero]:[minute]:[second]"),
         Some(3) => ::time::macros::format_description!(
             "[year]-[month]-[day] [hour padding:zero]:[minute]:[second].[subsecond digits:3]"
         ),
@@ -96,12 +112,23 @@ fn format_natural_datetime(value: &::time::PrimitiveDateTime) -> Result<String, 
             "[year]-[month]-[day] [hour padding:zero]:[minute]:[second].[subsecond digits:9]"
         ),
     };
-    value
-        .format(&description)
-        .map_err(|error| error.to_string())
+    value.format(&description).map_err(|error| error.to_string())
 }
 
 /// Formats a UTC instant for Natural JSON without imposing Wire's year bound.
+///
+/// # Parameters
+///
+/// * `value` - UTC instant whose date and time are rendered.
+///
+/// # Returns
+///
+/// The formatted UTC instant text with its Natural JSON suffix.
+///
+/// # Errors
+///
+/// Returns the runtime formatter diagnostic when the instant cannot be
+/// rendered.
 #[cfg(feature = "time")]
 fn format_natural_instant(value: &::time::UtcDateTime) -> Result<String, String> {
     let datetime = ::time::PrimitiveDateTime::new(value.date(), value.time());
@@ -159,23 +186,20 @@ macro_rules! prepare_payload {
         Ok(PreparedScalar::Number(number))
     }};
     (Time, json_string, $value:expr, $view:expr, $from:expr, $budget:expr, $depth:expr) => {{
-        let text = format_natural_time($value).map_err(|_| {
-            DataConversionError::invalid($from, DataType::Json, InvalidValueReason::OutOfRange)
-        })?;
+        let text = format_natural_time($value)
+            .map_err(|_| DataConversionError::invalid($from, DataType::Json, InvalidValueReason::OutOfRange))?;
         $budget.admit_output_string(text.len(), $depth)?;
         Ok(PreparedScalar::Formatted(text))
     }};
     (DateTime, json_string, $value:expr, $view:expr, $from:expr, $budget:expr, $depth:expr) => {{
-        let text = format_natural_datetime($value).map_err(|_| {
-            DataConversionError::invalid($from, DataType::Json, InvalidValueReason::OutOfRange)
-        })?;
+        let text = format_natural_datetime($value)
+            .map_err(|_| DataConversionError::invalid($from, DataType::Json, InvalidValueReason::OutOfRange))?;
         $budget.admit_output_string(text.len(), $depth)?;
         Ok(PreparedScalar::Formatted(text))
     }};
     (Instant, json_string, $value:expr, $view:expr, $from:expr, $budget:expr, $depth:expr) => {{
-        let text = format_natural_instant($value).map_err(|_| {
-            DataConversionError::invalid($from, DataType::Json, InvalidValueReason::OutOfRange)
-        })?;
+        let text = format_natural_instant($value)
+            .map_err(|_| DataConversionError::invalid($from, DataType::Json, InvalidValueReason::OutOfRange))?;
         $budget.admit_output_string(text.len(), $depth)?;
         Ok(PreparedScalar::Formatted(text))
     }};
