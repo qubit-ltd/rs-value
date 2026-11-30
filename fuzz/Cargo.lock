@@ -390,8 +390,6 @@ dependencies = [
 [[package]]
 name = "qubit-datatype"
 version = "0.16.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f65475a31a8ba354778271d0686f43e091db8a151ca54b7d1f0e981e3801fc7e"
 dependencies = [
  "bigdecimal",
  "num-bigint",

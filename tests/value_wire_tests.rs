@@ -42,6 +42,8 @@ use time::Month;
 use time::PrimitiveDateTime;
 #[cfg(feature = "time")]
 use time::Time;
+#[cfg(feature = "time")]
+use time::UtcDateTime;
 #[cfg(feature = "url")]
 use url::Url;
 
@@ -70,6 +72,175 @@ fn test_value_wire_v1_duration_shapes_serialize_to_sink() {
     let mut sink = std::io::sink();
     serde_json::to_writer(&mut sink, &scalar).expect("serialize scalar duration to sink");
     serde_json::to_writer(&mut sink, &collection).expect("serialize duration collection to sink");
+}
+
+#[cfg(feature = "time")]
+#[test]
+fn test_value_wire_v1_time_scalar_and_collection_restore_historical_fraction_widths() {
+    let cases = [
+        (0, "01:02:03"),
+        (120_000_000, "01:02:03.120"),
+        (123_000_000, "01:02:03.123"),
+        (123_456_000, "01:02:03.123456"),
+        (123_450_000, "01:02:03.123450"),
+        (123_456_789, "01:02:03.123456789"),
+        (123_456_780, "01:02:03.123456780"),
+    ];
+    for (nanos, expected) in cases {
+        let value = Time::from_hms_nano(1, 2, 3, nanos).expect("test time is valid");
+        let scalar = ValueWireV1::try_from(Value::Time(value)).expect("construct scalar time wire");
+        assert_eq!(to_value(&scalar).unwrap(), scalar_wire("time", json!(expected)));
+        let values = MultiValues::Time(vec![value]);
+        let collection = ValueWireV1::try_from(values.clone()).expect("construct time collection wire");
+        assert_eq!(
+            to_value(&collection).unwrap(),
+            collection_wire("time", json!([expected])),
+        );
+    }
+
+    for (spelling, nanos) in [
+        ("01:02:03.120", 120_000_000),
+        ("01:02:03.12", 120_000_000),
+        ("01:02:03.123450", 123_450_000),
+        ("01:02:03.12345", 123_450_000),
+        ("01:02:03.123456780", 123_456_780),
+        ("01:02:03.12345678", 123_456_780),
+    ] {
+        let value = Time::from_hms_nano(1, 2, 3, nanos).unwrap();
+        assert_eq!(
+            decode_value_wire_value(scalar_wire("time", json!(spelling)))
+                .unwrap()
+                .into_container(),
+            ValueContainer::Scalar(Value::Time(value)),
+        );
+        assert_eq!(
+            decode_value_wire_value(collection_wire("time", json!([spelling])))
+                .unwrap()
+                .into_container(),
+            ValueContainer::Collection(MultiValues::Time(vec![value])),
+        );
+    }
+
+    for invalid in ["01:02:03.1200", "23:59:60", "not-a-time"] {
+        assert!(decode_value_wire_value(scalar_wire("time", json!(invalid))).is_err());
+        assert!(decode_value_wire_value(collection_wire("time", json!([invalid]))).is_err());
+    }
+}
+
+#[cfg(feature = "time")]
+#[test]
+fn test_value_wire_v1_datetime_scalar_and_collection_restore_historical_fraction_widths() {
+    let date = Date::from_calendar_date(2026, Month::January, 2).expect("test date is valid");
+    let cases = [
+        (0, "2026-01-02T01:02:03"),
+        (120_000_000, "2026-01-02T01:02:03.120"),
+        (123_000_000, "2026-01-02T01:02:03.123"),
+        (123_456_000, "2026-01-02T01:02:03.123456"),
+        (123_450_000, "2026-01-02T01:02:03.123450"),
+        (123_456_789, "2026-01-02T01:02:03.123456789"),
+        (123_456_780, "2026-01-02T01:02:03.123456780"),
+    ];
+    for (nanos, expected) in cases {
+        let value = PrimitiveDateTime::new(date, Time::from_hms_nano(1, 2, 3, nanos).unwrap());
+        let scalar = ValueWireV1::try_from(Value::DateTime(value)).expect("construct scalar date-time wire");
+        assert_eq!(to_value(&scalar).unwrap(), scalar_wire("datetime", json!(expected)));
+        let values = MultiValues::DateTime(vec![value]);
+        let collection = ValueWireV1::try_from(values.clone()).expect("construct date-time collection wire");
+        assert_eq!(
+            to_value(&collection).unwrap(),
+            collection_wire("datetime", json!([expected])),
+        );
+    }
+
+    for (spelling, nanos) in [
+        ("2026-01-02T01:02:03.120", 120_000_000),
+        ("2026-01-02T01:02:03.12", 120_000_000),
+        ("2026-01-02T01:02:03.123450", 123_450_000),
+        ("2026-01-02T01:02:03.12345", 123_450_000),
+        ("2026-01-02T01:02:03.123456780", 123_456_780),
+        ("2026-01-02T01:02:03.12345678", 123_456_780),
+    ] {
+        let value = PrimitiveDateTime::new(date, Time::from_hms_nano(1, 2, 3, nanos).unwrap());
+        assert_eq!(
+            decode_value_wire_value(scalar_wire("datetime", json!(spelling)))
+                .unwrap()
+                .into_container(),
+            ValueContainer::Scalar(Value::DateTime(value)),
+        );
+        assert_eq!(
+            decode_value_wire_value(collection_wire("datetime", json!([spelling])))
+                .unwrap()
+                .into_container(),
+            ValueContainer::Collection(MultiValues::DateTime(vec![value])),
+        );
+    }
+
+    for invalid in ["2026-01-02T01:02:03.1200", "2016-12-31T23:59:60", "not-a-datetime"] {
+        assert!(decode_value_wire_value(scalar_wire("datetime", json!(invalid))).is_err());
+        assert!(decode_value_wire_value(collection_wire("datetime", json!([invalid]))).is_err());
+    }
+}
+
+#[cfg(feature = "time")]
+#[test]
+fn test_value_wire_v1_instant_scalar_and_collection_restore_historical_fraction_widths() {
+    let date = Date::from_calendar_date(2026, Month::January, 2).expect("test date is valid");
+    let cases = [
+        (0, "2026-01-02T01:02:03Z"),
+        (120_000_000, "2026-01-02T01:02:03.120Z"),
+        (123_000_000, "2026-01-02T01:02:03.123Z"),
+        (123_456_000, "2026-01-02T01:02:03.123456Z"),
+        (123_450_000, "2026-01-02T01:02:03.123450Z"),
+        (123_456_789, "2026-01-02T01:02:03.123456789Z"),
+        (123_456_780, "2026-01-02T01:02:03.123456780Z"),
+    ];
+    for (nanos, expected) in cases {
+        let local = PrimitiveDateTime::new(date, Time::from_hms_nano(1, 2, 3, nanos).unwrap());
+        let value: UtcDateTime = local.assume_utc().into();
+        let scalar = ValueWireV1::try_from(Value::Instant(value)).expect("construct scalar instant wire");
+        assert_eq!(to_value(&scalar).unwrap(), scalar_wire("instant", json!(expected)));
+        let values = MultiValues::Instant(vec![value]);
+        let collection = ValueWireV1::try_from(values.clone()).expect("construct instant collection wire");
+        assert_eq!(
+            to_value(&collection).unwrap(),
+            collection_wire("instant", json!([expected])),
+        );
+    }
+
+    for (spelling, nanos) in [
+        ("2026-01-02T01:02:03.120Z", 120_000_000),
+        ("2026-01-02T01:02:03.12Z", 120_000_000),
+        ("2026-01-02T01:02:03.123450Z", 123_450_000),
+        ("2026-01-02T01:02:03.12345Z", 123_450_000),
+        ("2026-01-02T01:02:03.123456780Z", 123_456_780),
+        ("2026-01-02T01:02:03.12345678Z", 123_456_780),
+    ] {
+        let value: UtcDateTime = PrimitiveDateTime::new(date, Time::from_hms_nano(1, 2, 3, nanos).unwrap())
+            .assume_utc()
+            .into();
+        assert_eq!(
+            decode_value_wire_value(scalar_wire("instant", json!(spelling)))
+                .unwrap()
+                .into_container(),
+            ValueContainer::Scalar(Value::Instant(value)),
+        );
+        assert_eq!(
+            decode_value_wire_value(collection_wire("instant", json!([spelling])))
+                .unwrap()
+                .into_container(),
+            ValueContainer::Collection(MultiValues::Instant(vec![value])),
+        );
+    }
+
+    for invalid in [
+        "2026-01-02T01:02:03.1200Z",
+        "2016-12-31T23:59:60Z",
+        "10000-01-02T01:02:03Z",
+        "not-an-instant",
+    ] {
+        assert!(decode_value_wire_value(scalar_wire("instant", json!(invalid))).is_err());
+        assert!(decode_value_wire_value(collection_wire("instant", json!([invalid]))).is_err());
+    }
 }
 
 #[test]
