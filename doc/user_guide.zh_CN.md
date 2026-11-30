@@ -108,9 +108,34 @@ qubit-value = { version = "0.14", default-features = false, features = ["convert
 qubit-datatype = { version = "^0.16", default-features = false, features = ["converter"] }
 ```
 
+只启用 `time` 的消费者也可以直接构造并严格读取 Instant：
+
+<!-- minimal-dependencies: time-type -->
+```toml
+[dependencies]
+qubit-value = { version = "0.14", default-features = false, features = ["time"] }
+time = { version = "^0.3", features = ["parsing"] }
+```
+
+<!-- example:time-type run -->
+```rust
+use qubit_value::Value;
+use time::UtcDateTime;
+
+let instant = UtcDateTime::parse("2026-11-30T12:00:00Z", &time::format_description::well_known::Rfc3339)?;
+let value = Value::new(instant);
+let decoded: UtcDateTime = value.get()?;
+assert_eq!(decoded, instant);
+```
+
+从 Chrono 迁移时，Rust 类型对应关系是：`NaiveDate` 改用 `time::Date`，`NaiveTime` 改用
+`time::Time`，`NaiveDateTime` 改用 `time::PrimitiveDateTime`，`DateTime<Utc>` 改用
+`time::UtcDateTime`。应用代码需要这些类型时，启用 `time` feature，并将 `time` 声明为直接依赖。
+
 要运行本手册中的全部示例，请添加以下依赖。实战场景本身只需要启用 `converter` 的
 `qubit-value` 和 `qubit-datatype`；其余 crate 用于 Wire 与嵌入文档章节。
 
+<!-- minimal-dependencies: complete-install -->
 ```toml
 [dependencies]
 qubit-value = { version = "0.14", features = ["all"] }
@@ -167,7 +192,7 @@ payload。
 | `Date` | `time::Date` | `time` | 日历日期 |
 | `Time` | `time::Time` | `time` | 一天中的时间 |
 | `DateTime` | `time::PrimitiveDateTime` | `time` | 日期和本地时间 |
-| `Instant` | `time::DateTime<time::Utc>` | `time` | UTC 时间点 |
+| `Instant` | `time::UtcDateTime` | `time` | UTC 时间点 |
 | `BigInteger` | `num_bigint::BigInt` | `big-integer` | 任意精度整数 |
 | `BigDecimal` | `bigdecimal::BigDecimal` | `big-decimal` | 精确小数，Wire scale 有上限 |
 | `Duration` | `std::time::Duration` | — | Wire 使用秒/纳秒；文本转换由策略决定 |
@@ -262,13 +287,21 @@ assert_eq!(first, 9000);
 启用 `converter` 后，`to` 使用 `qubit-datatype` 的共享转换契约。如果默认的严格策略不适合，
 使用 `to_with` 指定策略。
 
+<a id="conversion-example"></a>
 <!-- example:conversion run -->
 ```rust
+use qubit_datatype::ConversionLimits;
+use qubit_datatype::ConversionPolicy;
 use qubit_value::Value;
 
 let text = Value::new("42".to_owned());
-let number: u32 = text.to()?;
+let number: u32 = text.to::<u32>()?;
 assert_eq!(number, 42);
+
+let policy = ConversionPolicy::strict();
+let limits = ConversionLimits::default();
+let bounded: u32 = text.to_with::<u32>(&policy, &limits)?;
+assert_eq!(bounded, 42);
 
 let fallback: u16 = Value::new_unset(qubit_datatype::DataType::UInt16)
     .to_or(8080u16)?;
@@ -663,6 +696,9 @@ assert_eq!(restored.data_type(), qubit_datatype::DataType::UInt64);
 - 具体 `Instant` payload 的 UTC 年份必须在 0 到 9999 之间。负年份和五位数年份现在返回
   `InstantYearOutOfRange`。这是对过去可编码、却无法解码的值收紧兼容范围；此类值应保留在内存中，
   或使用应用显式版本化的格式，普通四位数年份不变。
+
+迁移旧 Wire 数据时，先用旧 reader 按旧 schema 读取，并在应用级、带版本的迁移清单中记录原始文档（或字段）及其位置。当前 reader 能精确表示的值须先验证，再替换；扩展年份可评估在最终消费程序统一启用 `time/large-dates`。闰秒应保留原文，或由应用明确选择有损转换。默认遇到无法精确导入的值就停止替换，并保留原数据以便重试。
+
 - `Float32` 和 `Float64` 可以在内存中保存非有限值，但 V1 会拒绝 NaN 和无穷，因为 JSON 没有
   对应的数字字面量。
 - `Json(null)` 是具体 JSON 值，与 `Unset(Json)` 不同。
@@ -911,8 +947,8 @@ budget；以前能完整输出的数字集合，在较小预算下可能变为�
 
 ### `get<T>()` 返回类型不匹配
 
-检查 `value.data_type()`，当源类型必须完全一致时使用类型化 getter。如果确实需要转换，启用
-`converter`，调用 `to<T>()` 并选择符合应用要求的策略。
+检查 `value.data_type()`，当源类型必须完全一致时使用类型化 getter。如果确实需要转换，启用 `converter`，默认策略可调用 `to::<T>()`；需要显式策略和限制时调用
+`to_with::<T>(&policy, &limits)`。完整调用见[显式策略转换示例](#conversion-example)。
 
 <a id="default-values"></a>
 ### 没有使用默认值
