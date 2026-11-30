@@ -21,8 +21,9 @@ use qubit_value::ValueWireV1;
 use qubit_value_fuzz::structured_wire_input::check_non_finite;
 use qubit_value_fuzz::structured_wire_input::container_from_bytes;
 use serde_json::Value as JsonValue;
-use time::Datelike;
+use time::Date;
 use time::Month;
+use time::Time;
 use url::Url;
 
 /// Asserts the generated value fits the wire size bound and survives both
@@ -394,14 +395,14 @@ fn test_date_and_utc_instant_generators_cover_leap_and_year_boundaries() {
             let date = match value {
                 ValueContainer::Scalar(value) => match value.view() {
                     ValueRef::Date(date) => *date,
-                    ValueRef::Instant(instant) => instant.date_naive(),
+                    ValueRef::Instant(instant) => instant.date(),
                     _ => panic!("unexpected scalar type"),
                 },
                 value => panic!("unexpected value: {value:?}"),
             };
             assert_eq!(date.year(), expected_year);
             if selector == 0 {
-                assert_eq!((date.month(), date.day()), (2, 29));
+                assert_eq!((date.month(), date.day()), (Month::February, 29));
             }
         }
     }
@@ -429,15 +430,10 @@ fn test_unsupported_numeric_and_instant_boundaries_are_rejected() {
             Err(ValueWireEncodeError::NonFiniteFloat { .. })
         ));
     }
-    for year in [-1, 10_000] {
-        let instant = Utc
-            .with_ymd_and_hms(year, 1, 1, 0, 0, 0)
-            .single()
-            .expect("test year is representable");
-        assert!(matches!(
-            ValueWireV1::try_from(ValueContainer::Scalar(Value::Instant(instant))),
-            Err(ValueWireEncodeError::InstantYearOutOfRange { year: rejected })
-                if rejected == year
-        ));
-    }
+    let date = Date::from_calendar_date(-1, Month::January, 1).expect("negative year is representable");
+    let instant = date.with_time(Time::MIDNIGHT).assume_utc().into();
+    assert!(matches!(
+        ValueWireV1::try_from(ValueContainer::Scalar(Value::Instant(instant))),
+        Err(ValueWireEncodeError::InstantYearOutOfRange { year: -1 })
+    ));
 }
