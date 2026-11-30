@@ -455,7 +455,7 @@ impl ValueWireEncodePreflight {
                 }
             }
             WirePreflightStrategy::TemporalText => match value {
-                #[cfg(feature = "chrono")]
+                #[cfg(feature = "time")]
                 ValueRef::Date(_) | ValueRef::Time(_) | ValueRef::DateTime(_) | ValueRef::Instant(_) => {
                     self.admit_string(depth, 0)
                 }

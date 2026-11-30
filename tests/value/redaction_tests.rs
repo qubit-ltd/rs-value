@@ -9,8 +9,6 @@
 
 use std::collections::HashMap;
 
-#[cfg(feature = "chrono")]
-use chrono::NaiveDate;
 #[cfg(feature = "big-integer")]
 use num_bigint::BigInt;
 use qubit_redact::MaskPolicy;
@@ -25,6 +23,9 @@ use qubit_value::NamedValue;
 use qubit_value::Value;
 use qubit_value::ValueContainer;
 use serde_json::json;
+#[cfg(feature = "time")]
+use time::Date;
+use time::Month;
 #[cfg(feature = "url")]
 use url::Url;
 
@@ -149,12 +150,7 @@ fn test_multi_values_json_stops_before_unadmitted_items() {
 }
 
 #[test]
-#[cfg(any(
-    feature = "chrono",
-    feature = "big-integer",
-    feature = "big-decimal",
-    feature = "url"
-))]
+#[cfg(any(feature = "time", feature = "big-integer", feature = "big-decimal", feature = "url"))]
 fn test_multi_values_typed_collections_obey_item_budget() {
     /// Checks that truncation preserves the first item and excludes the next.
     fn assert_second_item_is_not_admitted<T: Redact>(values: &T, first: &str, second: &str) {
@@ -174,12 +170,12 @@ fn test_multi_values_typed_collections_obey_item_budget() {
         assert!(output.contains("<truncated>"), "{output}");
     }
 
-    #[cfg(feature = "chrono")]
+    #[cfg(feature = "time")]
     let dates = MultiValues::Date(vec![
-        NaiveDate::from_ymd_opt(2026, 1, 2).expect("valid date"),
-        NaiveDate::from_ymd_opt(2037, 11, 29).expect("valid date"),
+        Date::from_calendar_date(2026, Month::try_from(1).unwrap(), 2).expect("valid date"),
+        Date::from_calendar_date(2037, Month::try_from(11).unwrap(), 29).expect("valid date"),
     ]);
-    #[cfg(feature = "chrono")]
+    #[cfg(feature = "time")]
     assert_second_item_is_not_admitted(&dates, "2026", "2037");
 
     #[cfg(feature = "big-integer")]

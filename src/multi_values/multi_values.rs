@@ -23,16 +23,6 @@ use std::time::Duration;
 
 #[cfg(feature = "big-decimal")]
 use bigdecimal::BigDecimal;
-#[cfg(feature = "chrono")]
-use chrono::DateTime;
-#[cfg(feature = "chrono")]
-use chrono::NaiveDate;
-#[cfg(feature = "chrono")]
-use chrono::NaiveDateTime;
-#[cfg(feature = "chrono")]
-use chrono::NaiveTime;
-#[cfg(feature = "chrono")]
-use chrono::Utc;
 #[cfg(feature = "big-integer")]
 use num_bigint::BigInt;
 #[cfg(feature = "json")]
@@ -58,6 +48,14 @@ use qubit_datatype::DataConverters;
 use qubit_datatype::DataType;
 #[cfg(feature = "json")]
 use serde_json::Value as JsonValue;
+#[cfg(feature = "time")]
+use time::Date;
+#[cfg(feature = "time")]
+use time::PrimitiveDateTime;
+#[cfg(feature = "time")]
+use time::Time;
+#[cfg(feature = "time")]
+use time::UtcDateTime;
 #[cfg(feature = "url")]
 use url::Url;
 
@@ -2272,49 +2270,49 @@ impl MultiValues {
         ref: get_first_string, String, &str, DataType::String, |s: &String| s.as_str()
     }
 
-    #[cfg(feature = "chrono")]
+    #[cfg(feature = "time")]
     impl_get_first_value! {
-        #[cfg_attr(docsrs, doc(cfg(feature = "chrono")))]
+        #[cfg_attr(docsrs, doc(cfg(feature = "time")))]
         /// Get the first date value
         ///
         /// # Returns
         ///
         /// If types match and a value exists, returns the first date value; see `# Errors`.
-        copy: get_first_date, Date, NaiveDate, DataType::Date
+        copy: get_first_date, Date, Date, DataType::Date
     }
 
-    #[cfg(feature = "chrono")]
+    #[cfg(feature = "time")]
     impl_get_first_value! {
-        #[cfg_attr(docsrs, doc(cfg(feature = "chrono")))]
+        #[cfg_attr(docsrs, doc(cfg(feature = "time")))]
         /// Get the first time value
         ///
         /// # Returns
         ///
         /// If types match and a value exists, returns the first time value; see `# Errors`.
-        copy: get_first_time, Time, NaiveTime, DataType::Time
+        copy: get_first_time, Time, Time, DataType::Time
     }
 
-    #[cfg(feature = "chrono")]
+    #[cfg(feature = "time")]
     impl_get_first_value! {
-        #[cfg_attr(docsrs, doc(cfg(feature = "chrono")))]
+        #[cfg_attr(docsrs, doc(cfg(feature = "time")))]
         /// Get the first datetime value
         ///
         /// # Returns
         ///
         /// If types match and a value exists, returns the first datetime value; see `# Errors`.
-        copy: get_first_datetime, DateTime, NaiveDateTime, DataType::DateTime
+        copy: get_first_datetime, DateTime, PrimitiveDateTime, DataType::DateTime
     }
 
-    #[cfg(feature = "chrono")]
+    #[cfg(feature = "time")]
     impl_get_first_value! {
-        #[cfg_attr(docsrs, doc(cfg(feature = "chrono")))]
+        #[cfg_attr(docsrs, doc(cfg(feature = "time")))]
         /// Get the first UTC instant value
         ///
         /// # Returns
         ///
         /// If types match and a value exists, returns the first UTC instant
         /// value; see `# Errors`.
-        copy: get_first_instant, Instant, DateTime<Utc>, DataType::Instant
+        copy: get_first_instant, Instant, UtcDateTime, DataType::Instant
     }
 
     #[cfg(feature = "big-integer")]
@@ -2530,48 +2528,48 @@ impl MultiValues {
         vec: get_strings, String, String, DataType::String
     }
 
-    #[cfg(feature = "chrono")]
+    #[cfg(feature = "time")]
     impl_get_multi_values! {
-        #[cfg_attr(docsrs, doc(cfg(feature = "chrono")))]
+        #[cfg_attr(docsrs, doc(cfg(feature = "time")))]
         /// Get reference to all date values
         ///
         /// # Returns
         ///
         /// If types match, returns a reference to the date value array; see `# Errors`.
-        slice: get_dates, Date, NaiveDate, DataType::Date
+        slice: get_dates, Date, Date, DataType::Date
     }
 
-    #[cfg(feature = "chrono")]
+    #[cfg(feature = "time")]
     impl_get_multi_values! {
-        #[cfg_attr(docsrs, doc(cfg(feature = "chrono")))]
+        #[cfg_attr(docsrs, doc(cfg(feature = "time")))]
         /// Get reference to all time values
         ///
         /// # Returns
         ///
         /// If types match, returns a reference to the time value array; see `# Errors`.
-        slice: get_times, Time, NaiveTime, DataType::Time
+        slice: get_times, Time, Time, DataType::Time
     }
 
-    #[cfg(feature = "chrono")]
+    #[cfg(feature = "time")]
     impl_get_multi_values! {
-        #[cfg_attr(docsrs, doc(cfg(feature = "chrono")))]
+        #[cfg_attr(docsrs, doc(cfg(feature = "time")))]
         /// Get reference to all datetime values
         ///
         /// # Returns
         ///
         /// If types match, returns a reference to the datetime value array; see `# Errors`.
-        slice: get_datetimes, DateTime, NaiveDateTime, DataType::DateTime
+        slice: get_datetimes, DateTime, PrimitiveDateTime, DataType::DateTime
     }
 
-    #[cfg(feature = "chrono")]
+    #[cfg(feature = "time")]
     impl_get_multi_values! {
-        #[cfg_attr(docsrs, doc(cfg(feature = "chrono")))]
+        #[cfg_attr(docsrs, doc(cfg(feature = "time")))]
         /// Get reference to all UTC instant values
         ///
         /// # Returns
         ///
         /// If types match, returns a reference to the UTC instant value array; see `# Errors`.
-        slice: get_instants, Instant, DateTime<Utc>, DataType::Instant
+        slice: get_instants, Instant, UtcDateTime, DataType::Instant
     }
 
     #[cfg(feature = "big-integer")]

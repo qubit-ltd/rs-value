@@ -11,8 +11,6 @@
 #[cfg(feature = "json")]
 use std::io::Write;
 
-#[cfg(feature = "chrono")]
-use chrono::Datelike;
 #[cfg(feature = "json")]
 use qubit_budget::json::JsonEncodeLimits;
 #[cfg(feature = "json")]
@@ -38,7 +36,7 @@ use crate::wire::MAX_BIG_DECIMAL_ABSOLUTE_SCALE;
 use crate::wire::is_valid_big_decimal_scale;
 #[cfg(feature = "json")]
 use crate::wire::json::validate_numbers;
-#[cfg(feature = "chrono")]
+#[cfg(feature = "time")]
 use crate::wire::validate_instant_year;
 
 /// Borrowed unversioned V1 payload for serialization without cloning.
@@ -373,7 +371,7 @@ pub(in crate::value_wire) fn validate_value(value: &Value) -> Result<(), ValueWi
     if let ValueRepr::Json(value) = &value.repr {
         validate_numbers(value)?;
     }
-    #[cfg(feature = "chrono")]
+    #[cfg(feature = "time")]
     if let ValueRepr::Instant(value) = &value.repr {
         validate_instant_year(value.year())?;
     }
@@ -418,7 +416,7 @@ pub(in crate::value_wire) fn validate_values(values: &MultiValues) -> Result<(),
             validate_numbers(value)?;
         }
     }
-    #[cfg(feature = "chrono")]
+    #[cfg(feature = "time")]
     if let MultiValuesRepr::Instant(values) = &values.repr {
         for value in values {
             validate_instant_year(value.year())?;

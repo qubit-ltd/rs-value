@@ -13,14 +13,6 @@ use std::time::Duration;
 
 #[cfg(feature = "big-decimal")]
 use bigdecimal::BigDecimal;
-#[cfg(feature = "chrono")]
-use chrono::DateTime;
-#[cfg(feature = "chrono")]
-use chrono::NaiveDate;
-#[cfg(feature = "chrono")]
-use chrono::NaiveTime;
-#[cfg(feature = "chrono")]
-use chrono::Utc;
 #[cfg(feature = "big-integer")]
 use num_bigint::BigInt;
 use qubit_datatype::DataType;
@@ -28,6 +20,14 @@ use qubit_value::MultiValues;
 use qubit_value::ValueError;
 #[cfg(feature = "json")]
 use serde_json::json;
+#[cfg(feature = "time")]
+use time::Date;
+#[cfg(feature = "time")]
+use time::Month;
+#[cfg(feature = "time")]
+use time::PrimitiveDateTime;
+#[cfg(feature = "time")]
+use time::Time;
 #[cfg(feature = "url")]
 use url::Url;
 
@@ -109,12 +109,12 @@ fn test_multi_values_typed_getters_cover_builtin_variants() {
     assert_eq!(values.get_string_maps().unwrap(), from_ref(&map));
     assert_eq!(values.get_first_string_map().unwrap(), map);
 
-    #[cfg(feature = "chrono")]
+    #[cfg(feature = "time")]
     {
-        let date = NaiveDate::from_ymd_opt(2025, 1, 1).unwrap();
-        let time = NaiveTime::from_hms_opt(1, 2, 3).unwrap();
-        let datetime = date.and_time(time);
-        let instant = DateTime::<Utc>::from_naive_utc_and_offset(datetime, Utc);
+        let date = Date::from_calendar_date(2025, Month::try_from(1).unwrap(), 1).unwrap();
+        let time = Time::from_hms(1, 2, 3).unwrap();
+        let datetime = PrimitiveDateTime::new(date, time);
+        let instant = datetime.assume_utc().into();
         let values = MultiValues::Date(vec![date]);
         assert_eq!(values.get_dates().unwrap(), &[date]);
         assert_eq!(values.get_first_date().unwrap(), date);

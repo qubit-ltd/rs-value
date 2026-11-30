@@ -15,16 +15,6 @@ use std::time::Duration;
 
 #[cfg(feature = "big-decimal")]
 use bigdecimal::BigDecimal;
-#[cfg(feature = "chrono")]
-use chrono::NaiveDate;
-#[cfg(feature = "chrono")]
-use chrono::NaiveDateTime;
-#[cfg(feature = "chrono")]
-use chrono::NaiveTime;
-#[cfg(feature = "chrono")]
-use chrono::TimeZone;
-#[cfg(feature = "chrono")]
-use chrono::Utc;
 #[cfg(any(feature = "big-integer", feature = "big-decimal"))]
 use num_bigint::BigInt;
 use qubit_datatype::DataType;
@@ -44,6 +34,14 @@ use serde_json::json;
 use serde_json::to_string;
 use serde_json::to_value;
 use serde_json::to_vec;
+#[cfg(feature = "time")]
+use time::Date;
+#[cfg(feature = "time")]
+use time::Month;
+#[cfg(feature = "time")]
+use time::PrimitiveDateTime;
+#[cfg(feature = "time")]
+use time::Time;
 #[cfg(feature = "url")]
 use url::Url;
 
@@ -389,31 +387,44 @@ fn value_fixtures() -> Vec<ValueFixture> {
             tag: "string",
             payload: json!("text"),
         },
-        #[cfg(feature = "chrono")]
+        #[cfg(feature = "time")]
         ValueFixture {
             data_type: DataType::Date,
-            value: Value::Date(NaiveDate::from_ymd_opt(2026, 7, 14).unwrap()),
+            value: Value::Date(Date::from_calendar_date(2026, Month::try_from(7).unwrap(), 14).unwrap()),
             tag: "date",
             payload: json!("2026-07-14"),
         },
-        #[cfg(feature = "chrono")]
+        #[cfg(feature = "time")]
         ValueFixture {
             data_type: DataType::Time,
-            value: Value::Time(NaiveTime::from_hms_opt(1, 2, 3).unwrap()),
+            value: Value::Time(Time::from_hms(1, 2, 3).unwrap()),
             tag: "time",
             payload: json!("01:02:03"),
         },
-        #[cfg(feature = "chrono")]
+        #[cfg(feature = "time")]
         ValueFixture {
             data_type: DataType::DateTime,
-            value: Value::DateTime(NaiveDateTime::parse_from_str("2026-07-14 01:02:03", "%Y-%m-%d %H:%M:%S").unwrap()),
+            value: Value::DateTime(
+                PrimitiveDateTime::parse(
+                    "2026-07-14T01:02:03",
+                    &time::macros::format_description!("[year]-[month]-[day]T[hour]:[minute]:[second]"),
+                )
+                .unwrap(),
+            ),
             tag: "datetime",
             payload: json!("2026-07-14T01:02:03"),
         },
-        #[cfg(feature = "chrono")]
+        #[cfg(feature = "time")]
         ValueFixture {
             data_type: DataType::Instant,
-            value: Value::Instant(Utc.with_ymd_and_hms(2026, 7, 14, 1, 2, 3).unwrap()),
+            value: Value::Instant(
+                PrimitiveDateTime::new(
+                    Date::from_calendar_date(2026, Month::try_from(7).unwrap(), 14).unwrap(),
+                    Time::from_hms(1, 2, 3).unwrap(),
+                )
+                .assume_utc()
+                .into(),
+            ),
             tag: "instant",
             payload: json!("2026-07-14T01:02:03Z"),
         },
@@ -458,7 +469,7 @@ fn test_value_wire_v1_fixtures_cover_every_data_type() {
             DataType::BigInteger => cfg!(feature = "big-integer"),
             DataType::BigDecimal => cfg!(feature = "big-decimal"),
             DataType::Date | DataType::Time | DataType::DateTime | DataType::Instant => {
-                cfg!(feature = "chrono")
+                cfg!(feature = "time")
             }
             DataType::Url => cfg!(feature = "url"),
             DataType::Json => cfg!(feature = "json"),
@@ -501,13 +512,13 @@ fn test_value_wire_v1_tags_are_unique_and_stable() {
             #[cfg(feature = "big-decimal")]
             (DataType::BigDecimal, "bigdecimal"),
             (DataType::String, "string"),
-            #[cfg(feature = "chrono")]
+            #[cfg(feature = "time")]
             (DataType::Date, "date"),
-            #[cfg(feature = "chrono")]
+            #[cfg(feature = "time")]
             (DataType::Time, "time"),
-            #[cfg(feature = "chrono")]
+            #[cfg(feature = "time")]
             (DataType::DateTime, "datetime"),
-            #[cfg(feature = "chrono")]
+            #[cfg(feature = "time")]
             (DataType::Instant, "instant"),
             (DataType::Duration, "duration"),
             #[cfg(feature = "url")]

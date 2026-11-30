@@ -10,17 +10,19 @@
 //! Exercises generic construction, mutation, retrieval, and default conversion
 //! with representative value types and owned or borrowed input forms.
 
-#[cfg(feature = "chrono")]
-use chrono::DateTime;
-#[cfg(feature = "chrono")]
-use chrono::NaiveDate;
-#[cfg(feature = "chrono")]
-use chrono::NaiveTime;
-#[cfg(feature = "chrono")]
-use chrono::Utc;
 use qubit_datatype::DataType;
 use qubit_value::IntoValueDefault;
 use qubit_value::MultiValues;
+#[cfg(feature = "time")]
+use time::Date;
+#[cfg(feature = "time")]
+use time::Month;
+#[cfg(feature = "time")]
+use time::PrimitiveDateTime;
+#[cfg(feature = "time")]
+use time::Time;
+#[cfg(feature = "time")]
+use time::UtcDateTime;
 
 // ------------------------------ set: Vec<T> ------------------------------
 
@@ -91,35 +93,35 @@ fn test_generic_set_vec_all_types() {
     mv.set(vec!["a".to_string(), "b".to_string()]);
     assert_eq!(mv.get_strings().unwrap(), &["a", "b"]);
 
-    #[cfg(feature = "chrono")]
+    #[cfg(feature = "time")]
     {
         // date/time
-        let d1 = NaiveDate::from_ymd_opt(2020, 1, 1).unwrap();
-        let d2 = NaiveDate::from_ymd_opt(2020, 1, 2).unwrap();
+        let d1 = Date::from_calendar_date(2020, Month::try_from(1).unwrap(), 1).unwrap();
+        let d2 = Date::from_calendar_date(2020, Month::try_from(1).unwrap(), 2).unwrap();
         let mut mv = MultiValues::Unset(DataType::Date);
         mv.set(vec![d1, d2]);
         assert_eq!(mv.get_dates().unwrap(), &[d1, d2]);
 
-        let t1 = NaiveTime::from_hms_opt(12, 0, 0).unwrap();
-        let t2 = NaiveTime::from_hms_opt(13, 0, 0).unwrap();
+        let t1 = Time::from_hms(12, 0, 0).unwrap();
+        let t2 = Time::from_hms(13, 0, 0).unwrap();
         let mut mv = MultiValues::Unset(DataType::Time);
         mv.set(vec![t1, t2]);
         assert_eq!(mv.get_times().unwrap(), &[t1, t2]);
 
-        let ndt1 = NaiveDate::from_ymd_opt(2020, 1, 1)
-            .unwrap()
-            .and_hms_opt(0, 0, 0)
-            .unwrap();
-        let ndt2 = NaiveDate::from_ymd_opt(2020, 1, 2)
-            .unwrap()
-            .and_hms_opt(0, 0, 0)
-            .unwrap();
+        let ndt1 = PrimitiveDateTime::new(
+            Date::from_calendar_date(2020, Month::try_from(1).unwrap(), 1).unwrap(),
+            Time::from_hms(0, 0, 0).unwrap(),
+        );
+        let ndt2 = PrimitiveDateTime::new(
+            Date::from_calendar_date(2020, Month::try_from(1).unwrap(), 2).unwrap(),
+            Time::from_hms(0, 0, 0).unwrap(),
+        );
         let mut mv = MultiValues::Unset(DataType::DateTime);
         mv.set(vec![ndt1, ndt2]);
         assert_eq!(mv.get_datetimes().unwrap(), &[ndt1, ndt2]);
 
-        let i1 = DateTime::<Utc>::from_naive_utc_and_offset(ndt1, Utc);
-        let i2 = DateTime::<Utc>::from_naive_utc_and_offset(ndt2, Utc);
+        let i1: UtcDateTime = ndt1.assume_utc().into();
+        let i2: UtcDateTime = ndt2.assume_utc().into();
         let mut mv = MultiValues::Unset(DataType::Instant);
         mv.set(vec![i1, i2]);
         assert_eq!(mv.get_instants().unwrap(), &[i1, i2]);

@@ -3,135 +3,275 @@
   "checks": [
     {
       "name": "minimal",
-      "commands": ["check", "test", "doc"],
+      "commands": [
+        "check",
+        "test",
+        "doc"
+      ],
       "defaultFeatures": false,
       "features": []
     },
     {
-      "name": "chrono",
-      "commands": ["check", "test", "doc"],
+      "name": "time",
+      "commands": [
+        "check",
+        "test",
+        "doc"
+      ],
       "defaultFeatures": false,
-      "features": ["chrono"]
+      "features": [
+        "time"
+      ]
     },
     {
       "name": "big-integer",
-      "commands": ["check", "test", "doc"],
+      "commands": [
+        "check",
+        "test",
+        "doc"
+      ],
       "defaultFeatures": false,
-      "features": ["big-integer"]
+      "features": [
+        "big-integer"
+      ]
     },
     {
       "name": "big-decimal",
-      "commands": ["check", "test", "doc"],
+      "commands": [
+        "check",
+        "test",
+        "doc"
+      ],
       "defaultFeatures": false,
-      "features": ["big-decimal"]
+      "features": [
+        "big-decimal"
+      ]
     },
     {
       "name": "big-number",
-      "commands": ["check", "test", "doc"],
+      "commands": [
+        "check",
+        "test",
+        "doc"
+      ],
       "defaultFeatures": false,
-      "features": ["big-number"]
+      "features": [
+        "big-number"
+      ]
     },
     {
       "name": "url",
-      "commands": ["check", "test", "doc"],
+      "commands": [
+        "check",
+        "test",
+        "doc"
+      ],
       "defaultFeatures": false,
-      "features": ["url"]
+      "features": [
+        "url"
+      ]
     },
     {
       "name": "json",
-      "commands": ["check", "test", "doc", "clippy"],
+      "commands": [
+        "check",
+        "test",
+        "doc",
+        "clippy"
+      ],
       "defaultFeatures": false,
-      "features": ["json"]
+      "features": [
+        "json"
+      ]
     },
     {
       "name": "redact",
-      "commands": ["check", "test", "doc"],
+      "commands": [
+        "check",
+        "test",
+        "doc"
+      ],
       "defaultFeatures": false,
-      "features": ["redact"]
+      "features": [
+        "redact"
+      ]
     },
     {
       "name": "converter",
-      "commands": ["check", "test", "doc", "clippy"],
+      "commands": [
+        "check",
+        "test",
+        "doc",
+        "clippy"
+      ],
       "defaultFeatures": false,
-      "features": ["converter"]
+      "features": [
+        "converter"
+      ]
     },
     {
       "name": "converter-redact",
-      "commands": ["check", "test", "doc"],
+      "commands": [
+        "check",
+        "test",
+        "doc"
+      ],
       "defaultFeatures": false,
-      "features": ["converter", "redact"]
+      "features": [
+        "converter",
+        "redact"
+      ]
     },
     {
       "name": "json-redact",
-      "commands": ["check", "test", "doc"],
+      "commands": [
+        "check",
+        "test",
+        "doc"
+      ],
       "defaultFeatures": false,
-      "features": ["json", "redact"]
+      "features": [
+        "json",
+        "redact"
+      ]
     },
     {
-      "name": "converter-chrono",
-      "commands": ["check", "test", "doc"],
+      "name": "converter-time",
+      "commands": [
+        "check",
+        "test",
+        "doc"
+      ],
       "defaultFeatures": false,
-      "features": ["converter", "chrono"]
+      "features": [
+        "converter",
+        "time"
+      ]
     },
     {
       "name": "converter-big-integer",
-      "commands": ["check", "test", "doc"],
+      "commands": [
+        "check",
+        "test",
+        "doc"
+      ],
       "defaultFeatures": false,
-      "features": ["converter", "big-integer"]
+      "features": [
+        "converter",
+        "big-integer"
+      ]
     },
     {
       "name": "converter-big-decimal",
-      "commands": ["check", "test", "doc"],
+      "commands": [
+        "check",
+        "test",
+        "doc"
+      ],
       "defaultFeatures": false,
-      "features": ["converter", "big-decimal"]
+      "features": [
+        "converter",
+        "big-decimal"
+      ]
     },
     {
       "name": "converter-big-number",
-      "commands": ["check", "test", "doc"],
+      "commands": [
+        "check",
+        "test",
+        "doc"
+      ],
       "defaultFeatures": false,
-      "features": ["converter", "big-number"]
+      "features": [
+        "converter",
+        "big-number"
+      ]
     },
     {
       "name": "converter-url",
-      "commands": ["check", "test", "doc"],
+      "commands": [
+        "check",
+        "test",
+        "doc"
+      ],
       "defaultFeatures": false,
-      "features": ["converter", "url"]
+      "features": [
+        "converter",
+        "url"
+      ]
     },
     {
       "name": "converter-json",
-      "commands": ["check", "test", "doc"],
+      "commands": [
+        "check",
+        "test",
+        "doc"
+      ],
       "defaultFeatures": false,
-      "features": ["converter", "json"]
+      "features": [
+        "converter",
+        "json"
+      ]
     },
     {
       "name": "natural-json",
-      "commands": ["check", "test", "doc", "clippy"],
+      "commands": [
+        "check",
+        "test",
+        "doc",
+        "clippy"
+      ],
       "defaultFeatures": false,
-      "features": ["natural-json"]
+      "features": [
+        "natural-json"
+      ]
     },
     {
       "name": "all",
-      "commands": ["check", "test", "doc", "clippy"],
+      "commands": [
+        "check",
+        "test",
+        "doc",
+        "clippy"
+      ],
       "defaultFeatures": false,
-      "features": ["all"]
+      "features": [
+        "all"
+      ]
     },
     {
       "name": "all-json-arbitrary-precision",
-      "commands": ["test"],
+      "commands": [
+        "test"
+      ],
       "defaultFeatures": false,
-      "features": ["all", "serde_json/arbitrary_precision"]
+      "features": [
+        "all",
+        "serde_json/arbitrary_precision"
+      ]
     },
     {
       "name": "all-json-preserve-order",
-      "commands": ["test"],
+      "commands": [
+        "test"
+      ],
       "defaultFeatures": false,
-      "features": ["all", "serde_json/preserve_order"]
+      "features": [
+        "all",
+        "serde_json/preserve_order"
+      ]
     },
     {
       "name": "all-json-unified",
-      "commands": ["test"],
+      "commands": [
+        "test"
+      ],
       "defaultFeatures": false,
-      "features": ["all", "serde_json/arbitrary_precision", "serde_json/preserve_order"]
+      "features": [
+        "all",
+        "serde_json/arbitrary_precision",
+        "serde_json/preserve_order"
+      ]
     }
   ]
 }

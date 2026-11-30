@@ -17,7 +17,7 @@ use std::panic::AssertUnwindSafe;
 #[cfg(feature = "json")]
 use std::panic::catch_unwind;
 #[cfg(all(
-    feature = "chrono",
+    feature = "time",
     feature = "big-integer",
     feature = "big-decimal",
     feature = "url",
@@ -27,38 +27,6 @@ use std::time::Duration;
 
 #[cfg(all(feature = "big-integer", feature = "big-decimal"))]
 use bigdecimal::BigDecimal;
-#[cfg(all(
-    feature = "chrono",
-    feature = "big-integer",
-    feature = "big-decimal",
-    feature = "url",
-    feature = "json"
-))]
-use chrono::DateTime;
-#[cfg(all(
-    feature = "chrono",
-    feature = "big-integer",
-    feature = "big-decimal",
-    feature = "url",
-    feature = "json"
-))]
-use chrono::NaiveDate;
-#[cfg(all(
-    feature = "chrono",
-    feature = "big-integer",
-    feature = "big-decimal",
-    feature = "url",
-    feature = "json"
-))]
-use chrono::NaiveTime;
-#[cfg(all(
-    feature = "chrono",
-    feature = "big-integer",
-    feature = "big-decimal",
-    feature = "url",
-    feature = "json"
-))]
-use chrono::Utc;
 #[cfg(all(feature = "big-integer", feature = "big-decimal"))]
 use num_bigint::BigInt;
 #[cfg(feature = "json")]
@@ -70,7 +38,7 @@ use qubit_budget::json::JsonResource;
 #[cfg(feature = "json")]
 use qubit_budget::json::JsonValueLimits;
 #[cfg(all(
-    feature = "chrono",
+    feature = "time",
     feature = "big-integer",
     feature = "big-decimal",
     feature = "url",
@@ -83,7 +51,46 @@ use serde_json::from_str;
 #[cfg(feature = "json")]
 use serde_json::json;
 #[cfg(all(
-    feature = "chrono",
+    feature = "time",
+    feature = "big-integer",
+    feature = "big-decimal",
+    feature = "url",
+    feature = "json"
+))]
+use time::Date;
+#[cfg(all(
+    feature = "time",
+    feature = "big-integer",
+    feature = "big-decimal",
+    feature = "url",
+    feature = "json"
+))]
+use time::Month;
+#[cfg(all(
+    feature = "time",
+    feature = "big-integer",
+    feature = "big-decimal",
+    feature = "url",
+    feature = "json"
+))]
+use time::PrimitiveDateTime;
+#[cfg(all(
+    feature = "time",
+    feature = "big-integer",
+    feature = "big-decimal",
+    feature = "url",
+    feature = "json"
+))]
+use time::Time;
+#[cfg(all(
+    feature = "time",
+    feature = "big-integer",
+    feature = "big-decimal",
+    feature = "url",
+    feature = "json"
+))]
+#[cfg(all(
+    feature = "time",
     feature = "big-integer",
     feature = "big-decimal",
     feature = "url",
@@ -192,7 +199,7 @@ fn test_value_variant_identity_supports_hash_collections() {
 
 /// Exercises native equality and hashing for every payload variant.
 #[cfg(all(
-    feature = "chrono",
+    feature = "time",
     feature = "big-integer",
     feature = "big-decimal",
     feature = "url",
@@ -200,9 +207,9 @@ fn test_value_variant_identity_supports_hash_collections() {
 ))]
 #[test]
 fn test_value_identity_covers_every_variant() {
-    let date = NaiveDate::from_ymd_opt(2026, 7, 16).unwrap();
-    let time = NaiveTime::from_hms_nano_opt(12, 34, 56, 789).unwrap();
-    let datetime = date.and_time(time);
+    let date = Date::from_calendar_date(2026, Month::try_from(7).unwrap(), 16).unwrap();
+    let time = Time::from_hms_nano(12, 34, 56, 789).unwrap();
+    let datetime = PrimitiveDateTime::new(date, time);
     let values = vec![
         Value::new_unset(DataType::Bool),
         Value::Bool(true),
@@ -225,7 +232,7 @@ fn test_value_identity_covers_every_variant() {
         Value::Date(date),
         Value::Time(time),
         Value::DateTime(datetime),
-        Value::Instant(DateTime::<Utc>::from_naive_utc_and_offset(datetime, Utc)),
+        Value::Instant(datetime.assume_utc().into()),
         Value::Duration(Duration::new(8, 9)),
         Value::new(Url::parse("https://example.com/path").unwrap()),
         Value::StringMap(HashMap::from([("key".to_owned(), "value".to_owned())])),

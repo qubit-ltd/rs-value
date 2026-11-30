@@ -13,8 +13,6 @@ use std::str::FromStr;
 
 #[cfg(feature = "big-decimal")]
 use bigdecimal::BigDecimal;
-#[cfg(feature = "chrono")]
-use chrono::NaiveDate;
 #[cfg(feature = "big-integer")]
 use num_bigint::BigInt;
 #[cfg(feature = "converter")]
@@ -41,7 +39,7 @@ use qubit_redact::Redactor;
 use qubit_redact::Sensitivity;
 #[cfg(any(
     feature = "converter",
-    feature = "chrono",
+    feature = "time",
     feature = "big-integer",
     feature = "big-decimal",
     feature = "url",
@@ -53,7 +51,7 @@ use qubit_value::MultiValues;
 use qubit_value::NamedValue;
 #[cfg(any(
     feature = "converter",
-    feature = "chrono",
+    feature = "time",
     feature = "big-integer",
     feature = "big-decimal",
     feature = "url",
@@ -63,7 +61,7 @@ use qubit_value::NamedValue;
 use qubit_value::Value;
 #[cfg(any(
     feature = "converter",
-    feature = "chrono",
+    feature = "time",
     feature = "big-integer",
     feature = "big-decimal",
     feature = "url",
@@ -72,7 +70,7 @@ use qubit_value::Value;
 use qubit_value::ValueContainer;
 #[cfg(any(
     feature = "converter",
-    feature = "chrono",
+    feature = "time",
     feature = "big-integer",
     feature = "big-decimal",
     feature = "url",
@@ -85,13 +83,16 @@ use serde_json::Value as JsonValue;
 use serde_json::json;
 #[cfg(any(
     feature = "converter",
-    feature = "chrono",
+    feature = "time",
     feature = "big-integer",
     feature = "big-decimal",
     feature = "url",
     feature = "json",
 ))]
 use serde_json::to_string;
+#[cfg(feature = "time")]
+use time::Date;
+use time::Month;
 #[cfg(feature = "url")]
 use url::Url;
 
@@ -110,7 +111,7 @@ fn redacted_text<T: Redact>(value: &T, policy: &RedactionPolicy) -> String {
 /// equality.
 #[cfg(any(
     feature = "converter",
-    feature = "chrono",
+    feature = "time",
     feature = "big-integer",
     feature = "big-decimal",
     feature = "url",
@@ -179,14 +180,14 @@ fn test_converter_feature_accepts_target_side_extension() {
     );
 }
 
-#[cfg(feature = "chrono")]
+#[cfg(feature = "time")]
 #[test]
-fn test_chrono_feature_preserves_values_and_wire_payloads() {
-    let date = NaiveDate::from_ymd_opt(2026, 7, 15).expect("valid date");
+fn test_time_feature_preserves_values_and_wire_payloads() {
+    let date = Date::from_calendar_date(2026, Month::try_from(7).unwrap(), 15).expect("valid date");
     let scalar = Value::Date(date);
     let collection = MultiValues::Date(vec![date]);
 
-    assert_eq!(scalar.get::<NaiveDate>().expect("read date"), date);
+    assert_eq!(scalar.get::<Date>().expect("read date"), date);
     assert_eq!(collection.get_dates().expect("read dates"), &[date]);
     assert_wire_serialization(scalar);
     assert_wire_serialization(collection);
@@ -444,14 +445,12 @@ fn test_redact_primitive_collection_obeys_node_and_depth_limits() {
     );
 }
 
-#[cfg(all(feature = "converter", feature = "chrono"))]
+#[cfg(all(feature = "converter", feature = "time"))]
 #[test]
-fn test_converter_chrono_features_convert_text_to_date() {
-    let expected = NaiveDate::from_ymd_opt(2026, 7, 15).expect("valid date");
+fn test_converter_time_features_convert_text_to_date() {
+    let expected = Date::from_calendar_date(2026, Month::try_from(7).unwrap(), 15).expect("valid date");
     assert_eq!(
-        Value::from("2026-07-15")
-            .to::<NaiveDate>()
-            .expect("convert text to date"),
+        Value::from("2026-07-15").to::<Date>().expect("convert text to date"),
         expected
     );
 }

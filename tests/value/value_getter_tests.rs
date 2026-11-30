@@ -11,16 +11,6 @@ use std::time::Duration;
 
 #[cfg(feature = "big-decimal")]
 use bigdecimal::BigDecimal;
-#[cfg(feature = "chrono")]
-use chrono::DateTime;
-#[cfg(feature = "chrono")]
-use chrono::NaiveDate;
-#[cfg(feature = "chrono")]
-use chrono::NaiveDateTime;
-#[cfg(feature = "chrono")]
-use chrono::NaiveTime;
-#[cfg(feature = "chrono")]
-use chrono::Utc;
 #[cfg(feature = "big-integer")]
 use num_bigint::BigInt;
 use qubit_datatype::DataType;
@@ -31,6 +21,16 @@ use qubit_value::ValueMissing;
 use serde_json::Value as JsonValue;
 #[cfg(feature = "json")]
 use serde_json::json;
+#[cfg(feature = "time")]
+use time::Date;
+#[cfg(feature = "time")]
+use time::Month;
+#[cfg(feature = "time")]
+use time::PrimitiveDateTime;
+#[cfg(feature = "time")]
+use time::Time;
+#[cfg(feature = "time")]
+use time::UtcDateTime;
 #[cfg(feature = "url")]
 use url::Url;
 
@@ -192,27 +192,25 @@ fn test_value_scalar_getters_cover_all_builtin_types() {
     );
 }
 
-#[cfg(feature = "chrono")]
+#[cfg(feature = "time")]
 #[test]
-fn test_value_chrono_getters_cover_unset_and_values() {
+fn test_value_time_getters_cover_unset_and_values() {
     assert_eq!(
-        Value::Date(NaiveDate::from_ymd_opt(2025, 1, 2).unwrap())
+        Value::Date(Date::from_calendar_date(2025, Month::try_from(1).unwrap(), 2).unwrap())
             .get_date()
             .unwrap(),
-        NaiveDate::from_ymd_opt(2025, 1, 2).unwrap()
+        Date::from_calendar_date(2025, Month::try_from(1).unwrap(), 2).unwrap()
     );
     assert_eq!(
-        Value::Time(NaiveTime::from_hms_opt(3, 4, 5).unwrap())
-            .get_time()
-            .unwrap(),
-        NaiveTime::from_hms_opt(3, 4, 5).unwrap()
+        Value::Time(Time::from_hms(3, 4, 5).unwrap()).get_time().unwrap(),
+        Time::from_hms(3, 4, 5).unwrap()
     );
-    let datetime = NaiveDateTime::new(
-        NaiveDate::from_ymd_opt(2025, 1, 2).unwrap(),
-        NaiveTime::from_hms_opt(3, 4, 5).unwrap(),
+    let datetime = PrimitiveDateTime::new(
+        Date::from_calendar_date(2025, Month::try_from(1).unwrap(), 2).unwrap(),
+        Time::from_hms(3, 4, 5).unwrap(),
     );
     assert_eq!(Value::DateTime(datetime).get_datetime().unwrap(), datetime);
-    let instant = DateTime::<Utc>::from_timestamp(1_735_776_000, 0).unwrap();
+    let instant = UtcDateTime::from_unix_timestamp(1_735_776_000).unwrap();
     assert_eq!(Value::Instant(instant).get_instant().unwrap(), instant);
 }
 

@@ -8,7 +8,7 @@
 类型只能在运行时确定，但调用方仍需要明确类型、受控转换和可预期错误时，可以使用
 `qubit-value`。
 
-本手册适用于 `qubit-value` 0.13，介绍的是值容器层本身，不会把它扩展成配置服务、schema
+本手册适用于 `qubit-value` 0.14，介绍的是值容器层本身，不会把它扩展成配置服务、schema
 registry 或持久化数据库。需要基于 `Value` 实现的现成 key-value 容器时，请参阅文末的
 [`rs-config`](https://github.com/qubit-ltd/rs-config) 和
 [`rs-metadata`](https://github.com/qubit-ltd/rs-metadata)。
@@ -104,8 +104,8 @@ feature 选择、错误以及序列化边界，并给出完整的往返示例。
 <!-- minimal-dependencies: conversion -->
 ```toml
 [dependencies]
-qubit-value = { version = "0.13", default-features = false, features = ["converter"] }
-qubit-datatype = { version = "0.15", default-features = false, features = ["converter"] }
+qubit-value = { version = "0.14", default-features = false, features = ["converter"] }
+qubit-datatype = { version = "0.16", default-features = false, features = ["converter"] }
 ```
 
 要运行本手册中的全部示例，请添加以下依赖。实战场景本身只需要启用 `converter` 的
@@ -113,8 +113,8 @@ qubit-datatype = { version = "0.15", default-features = false, features = ["conv
 
 ```toml
 [dependencies]
-qubit-value = { version = "0.13", features = ["all"] }
-qubit-datatype = { version = "0.15", default-features = false, features = ["converter"] }
+qubit-value = { version = "0.14", features = ["all"] }
+qubit-datatype = { version = "0.16", default-features = false, features = ["converter"] }
 bigdecimal = "0.4"
 qubit-budget = { version = "0.10", features = ["json"] }
 qubit-json = "0.12"
@@ -128,7 +128,7 @@ serde_json = "1.0"
 | Feature | 启用内容 |
 | --- | --- |
 | `converter` | `Value::to`、`MultiValues::to_list` 等转换 API |
-| `chrono` | `Date`、`Time`、`DateTime` 和 `Instant` |
+| `time` | `Date`、`Time`、`DateTime` 和 `Instant` |
 | `big-integer` | `BigInteger` |
 | `big-decimal` | `BigDecimal` |
 | `big-number` | `big-integer` 与 `big-decimal` 的兼容别名 |
@@ -136,10 +136,10 @@ serde_json = "1.0"
 | `json` | `Json` 和有界版本化 JSON Wire 编解码 |
 | `natural-json` | `converter` + `json` 的便捷组合；两者同时启用时也提供自然 JSON 投影 |
 | `redact` | `Value` 脱敏视图；应用还需要从 `qubit-redact` 导入 `Redact` |
-| `all` | `converter`、`chrono`、`big-number`、`url`、`json`、`natural-json` 和 `redact` |
+| `all` | `converter`、`time`、`big-number`、`url`、`json`、`natural-json` 和 `redact` |
 
 当具体值在不同构建之间交换时，生产方和消费方必须对所需 feature 达成一致。没有启用
-`chrono` 的构建仍可以理解 `Unset(DataType::Date)` 这样的声明，但无法物化具体 `Date`
+`time` 的构建仍可以理解 `Unset(DataType::Date)` 这样的声明，但无法物化具体 `Date`
 payload。
 
 ## 支持的 `DataType`
@@ -164,10 +164,10 @@ payload。
 | `Float32` | `f32` | — | 32 位浮点数；Wire 要求有限值 |
 | `Float64` | `f64` | — | 64 位浮点数；Wire 要求有限值 |
 | `String` | `String` | — | UTF-8 文本 |
-| `Date` | `chrono::NaiveDate` | `chrono` | 日历日期 |
-| `Time` | `chrono::NaiveTime` | `chrono` | 一天中的时间 |
-| `DateTime` | `chrono::NaiveDateTime` | `chrono` | 日期和本地时间 |
-| `Instant` | `chrono::DateTime<chrono::Utc>` | `chrono` | UTC 时间点 |
+| `Date` | `time::Date` | `time` | 日历日期 |
+| `Time` | `time::Time` | `time` | 一天中的时间 |
+| `DateTime` | `time::PrimitiveDateTime` | `time` | 日期和本地时间 |
+| `Instant` | `time::DateTime<time::Utc>` | `time` | UTC 时间点 |
 | `BigInteger` | `num_bigint::BigInt` | `big-integer` | 任意精度整数 |
 | `BigDecimal` | `bigdecimal::BigDecimal` | `big-decimal` | 精确小数，Wire scale 有上限 |
 | `Duration` | `std::time::Duration` | — | Wire 使用秒/纳秒；文本转换由策略决定 |
@@ -682,8 +682,8 @@ assert_eq!(restored.data_type(), qubit_datatype::DataType::UInt64);
 <!-- minimal-dependencies: natural-json -->
 ```toml
 [dependencies]
-qubit-value = { version = "0.13", default-features = false, features = ["natural-json"] }
-qubit-datatype = { version = "0.15", default-features = false }
+qubit-value = { version = "0.14", default-features = false, features = ["natural-json"] }
+qubit-datatype = { version = "0.16", default-features = false }
 ```
 
 `natural-json` 是 `converter` + `json` 的便捷组合。为兼容现有调用者，显式启用这两个
@@ -720,7 +720,7 @@ Wire 的 `JsonEncodeLimits` 或 rs-json 的有界编码器；`ConversionLimits` 
 <!-- minimal-dependencies: redacted-output -->
 ```toml
 [dependencies]
-qubit-value = { version = "0.13", default-features = false, features = ["redact"] }
+qubit-value = { version = "0.14", default-features = false, features = ["redact"] }
 qubit-redact = { version = "0.10", default-features = false }
 ```
 
@@ -938,7 +938,7 @@ budget；以前能完整输出的数字集合，在较小预算下可能变为�
 
 ## 限制与最佳实践
 
-- 具体的 `chrono`、大数、URL 或 JSON payload 跨边界传输时，明确约定 Wire 生产方和消费方的
+- 具体的 `time`、大数、URL 或 JSON payload 跨边界传输时，明确约定 Wire 生产方和消费方的
   feature 集。
 - 输入契约包含标量/集合差异时，使用 `ValueContainer`，不要根据集合长度推断形态。
 - 对不可信的完整 JSON 输入使用带资源限制的 Wire 解码入口。值嵌入外层文档时，按完整外层

@@ -22,16 +22,6 @@ use std::time::Duration;
 
 #[cfg(feature = "big-decimal")]
 use bigdecimal::BigDecimal;
-#[cfg(feature = "chrono")]
-use chrono::DateTime;
-#[cfg(feature = "chrono")]
-use chrono::NaiveDate;
-#[cfg(feature = "chrono")]
-use chrono::NaiveDateTime;
-#[cfg(feature = "chrono")]
-use chrono::NaiveTime;
-#[cfg(feature = "chrono")]
-use chrono::Utc;
 #[cfg(feature = "big-integer")]
 use num_bigint::BigInt;
 #[cfg(feature = "json")]
@@ -69,6 +59,15 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 #[cfg(feature = "json")]
 use serde_json::Value as JsonValue;
+#[cfg(feature = "time")]
+use time::Date;
+#[cfg(feature = "time")]
+#[cfg(feature = "time")]
+use time::PrimitiveDateTime;
+#[cfg(feature = "time")]
+use time::Time;
+#[cfg(feature = "time")]
+use time::UtcDateTime;
 #[cfg(feature = "url")]
 use url::Url;
 
@@ -395,7 +394,7 @@ impl Value {
     /// - `u8`, `u16`, `u32`, `u64`, `u128`
     /// - `f32`, `f64`
     /// - `String`, `&str`
-    /// - `NaiveDate`, `NaiveTime`, `NaiveDateTime`, `DateTime<Utc>`
+    /// - `Date`, `Time`, `PrimitiveDateTime`, `UtcDateTime`
     /// - `BigInt`, `BigDecimal`
     /// - `Duration`
     /// - `Url`
@@ -458,7 +457,7 @@ impl Value {
     /// - `u8`, `u16`, `u32`, `u64`, `u128`
     /// - `f32`, `f64`
     /// - `String`
-    /// - `NaiveDate`, `NaiveTime`, `NaiveDateTime`, `DateTime<Utc>`
+    /// - `Date`, `Time`, `PrimitiveDateTime`, `UtcDateTime`
     /// - `BigInt`, `BigDecimal`
     /// - `Duration`
     /// - `Url`
@@ -934,7 +933,7 @@ impl Value {
     /// - `u8`, `u16`, `u32`, `u64`, `u128`
     /// - `f32`, `f64`
     /// - `String`, `&str`
-    /// - `NaiveDate`, `NaiveTime`, `NaiveDateTime`, `DateTime<Utc>`
+    /// - `Date`, `Time`, `PrimitiveDateTime`, `UtcDateTime`
     /// - `BigInt`, `BigDecimal`
     /// - `Duration`
     /// - `Url`
@@ -1355,48 +1354,48 @@ impl Value {
         ref: get_string, String, &str, DataType::String, |s: &String| s.as_str()
     }
 
-    #[cfg(feature = "chrono")]
+    #[cfg(feature = "time")]
     impl_get_value! {
-        #[cfg_attr(docsrs, doc(cfg(feature = "chrono")))]
+        #[cfg_attr(docsrs, doc(cfg(feature = "time")))]
         /// Get date value
         ///
         /// # Returns
         ///
         /// If types match, returns the date value; see `# Errors`.
-        copy: get_date, Date, NaiveDate, DataType::Date
+        copy: get_date, Date, Date, DataType::Date
     }
 
-    #[cfg(feature = "chrono")]
+    #[cfg(feature = "time")]
     impl_get_value! {
-        #[cfg_attr(docsrs, doc(cfg(feature = "chrono")))]
+        #[cfg_attr(docsrs, doc(cfg(feature = "time")))]
         /// Get time value
         ///
         /// # Returns
         ///
         /// If types match, returns the time value; see `# Errors`.
-        copy: get_time, Time, NaiveTime, DataType::Time
+        copy: get_time, Time, Time, DataType::Time
     }
 
-    #[cfg(feature = "chrono")]
+    #[cfg(feature = "time")]
     impl_get_value! {
-        #[cfg_attr(docsrs, doc(cfg(feature = "chrono")))]
+        #[cfg_attr(docsrs, doc(cfg(feature = "time")))]
         /// Get datetime value
         ///
         /// # Returns
         ///
         /// If types match, returns the datetime value; see `# Errors`.
-        copy: get_datetime, DateTime, NaiveDateTime, DataType::DateTime
+        copy: get_datetime, DateTime, PrimitiveDateTime, DataType::DateTime
     }
 
-    #[cfg(feature = "chrono")]
+    #[cfg(feature = "time")]
     impl_get_value! {
-        #[cfg_attr(docsrs, doc(cfg(feature = "chrono")))]
+        #[cfg_attr(docsrs, doc(cfg(feature = "time")))]
         /// Get UTC instant value
         ///
         /// # Returns
         ///
         /// If types match, returns the UTC instant value; see `# Errors`.
-        copy: get_instant, Instant, DateTime<Utc>, DataType::Instant
+        copy: get_instant, Instant, UtcDateTime, DataType::Instant
     }
 
     #[cfg(feature = "big-integer")]

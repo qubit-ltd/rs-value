@@ -11,16 +11,6 @@ use std::time::Duration;
 
 #[cfg(feature = "big-decimal")]
 use bigdecimal::BigDecimal;
-#[cfg(feature = "chrono")]
-use chrono::DateTime;
-#[cfg(feature = "chrono")]
-use chrono::NaiveDate;
-#[cfg(feature = "chrono")]
-use chrono::NaiveDateTime;
-#[cfg(feature = "chrono")]
-use chrono::NaiveTime;
-#[cfg(feature = "chrono")]
-use chrono::Utc;
 #[cfg(feature = "big-integer")]
 use num_bigint::BigInt;
 use qubit_datatype::DataConversionError;
@@ -34,6 +24,16 @@ use qubit_value::ValueMissingReason;
 use serde_json::Value as JsonValue;
 #[cfg(feature = "json")]
 use serde_json::json;
+#[cfg(feature = "time")]
+use time::Date;
+#[cfg(feature = "time")]
+use time::Month;
+#[cfg(feature = "time")]
+use time::PrimitiveDateTime;
+#[cfg(feature = "time")]
+use time::Time;
+#[cfg(feature = "time")]
+use time::UtcDateTime;
 #[cfg(feature = "url")]
 use url::Url;
 
@@ -120,23 +120,23 @@ fn test_multi_values_converters_cover_every_runtime_variant() {
         vec![Duration::from_secs(1)]
     );
 
-    #[cfg(feature = "chrono")]
+    #[cfg(feature = "time")]
     {
-        let date = NaiveDate::from_ymd_opt(2025, 1, 1).unwrap();
-        assert_multi_values_identity_conversion!(MultiValues::Date(vec![date]), NaiveDate, date, vec![date]);
-        let time = NaiveTime::from_hms_opt(1, 2, 3).unwrap();
-        assert_multi_values_identity_conversion!(MultiValues::Time(vec![time]), NaiveTime, time, vec![time]);
-        let datetime = date.and_time(time);
+        let date = Date::from_calendar_date(2025, Month::try_from(1).unwrap(), 1).unwrap();
+        assert_multi_values_identity_conversion!(MultiValues::Date(vec![date]), Date, date, vec![date]);
+        let time = Time::from_hms(1, 2, 3).unwrap();
+        assert_multi_values_identity_conversion!(MultiValues::Time(vec![time]), Time, time, vec![time]);
+        let datetime = PrimitiveDateTime::new(date, time);
         assert_multi_values_identity_conversion!(
             MultiValues::DateTime(vec![datetime]),
-            NaiveDateTime,
+            PrimitiveDateTime,
             datetime,
             vec![datetime]
         );
-        let instant = DateTime::<Utc>::from_naive_utc_and_offset(datetime, Utc);
+        let instant = datetime.assume_utc().into();
         assert_multi_values_identity_conversion!(
             MultiValues::Instant(vec![instant]),
-            DateTime<Utc>,
+            UtcDateTime,
             instant,
             vec![instant]
         );

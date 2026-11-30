@@ -12,9 +12,6 @@
 use std::collections::HashMap;
 
 use bigdecimal::BigDecimal;
-use chrono::Datelike;
-use chrono::TimeZone;
-use chrono::Utc;
 use num_bigint::BigInt;
 use qubit_value::Value;
 use qubit_value::ValueContainer;
@@ -24,6 +21,8 @@ use qubit_value::ValueWireV1;
 use qubit_value_fuzz::structured_wire_input::check_non_finite;
 use qubit_value_fuzz::structured_wire_input::container_from_bytes;
 use serde_json::Value as JsonValue;
+use time::Datelike;
+use time::Month;
 use url::Url;
 
 /// Asserts the generated value fits the wire size bound and survives both

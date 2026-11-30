@@ -20,14 +20,6 @@ use std::time::Duration;
 
 #[cfg(feature = "big-decimal")]
 use bigdecimal::BigDecimal;
-#[cfg(feature = "chrono")]
-use chrono::DateTime;
-#[cfg(feature = "chrono")]
-use chrono::NaiveDate;
-#[cfg(feature = "chrono")]
-use chrono::NaiveTime;
-#[cfg(feature = "chrono")]
-use chrono::Utc;
 #[cfg(any(feature = "big-integer", feature = "big-decimal"))]
 use num_bigint::BigInt;
 #[cfg(feature = "json")]
@@ -42,6 +34,14 @@ use qubit_datatype::DataType;
 use qubit_value::MultiValues;
 #[cfg(feature = "json")]
 use serde_json::json;
+#[cfg(feature = "time")]
+use time::Date;
+#[cfg(feature = "time")]
+use time::Month;
+#[cfg(feature = "time")]
+use time::PrimitiveDateTime;
+#[cfg(feature = "time")]
+use time::Time;
 #[cfg(feature = "url")]
 use url::Url;
 
@@ -190,7 +190,7 @@ fn test_multi_values_identity_covers_every_variant() {
     #[cfg(any(
         feature = "big-integer",
         feature = "big-decimal",
-        feature = "chrono",
+        feature = "time",
         feature = "url",
         feature = "json",
     ))]
@@ -199,16 +199,17 @@ fn test_multi_values_identity_covers_every_variant() {
     values.push(MultiValues::BigInteger(vec![BigInt::from(6)]));
     #[cfg(feature = "big-decimal")]
     values.push(MultiValues::BigDecimal(vec![BigDecimal::from(7)]));
-    #[cfg(feature = "chrono")]
+    #[cfg(feature = "time")]
     {
-        let date = NaiveDate::from_ymd_opt(2026, 7, 17).expect("the test fixture date must be valid");
-        let time = NaiveTime::from_hms_nano_opt(12, 34, 56, 789).expect("the test fixture time must be valid");
-        let datetime = date.and_time(time);
+        let date = Date::from_calendar_date(2026, Month::try_from(7).unwrap(), 17)
+            .expect("the test fixture date must be valid");
+        let time = Time::from_hms_nano(12, 34, 56, 789).expect("the test fixture time must be valid");
+        let datetime = PrimitiveDateTime::new(date, time);
         values.extend([
             MultiValues::Date(vec![date]),
             MultiValues::Time(vec![time]),
             MultiValues::DateTime(vec![datetime]),
-            MultiValues::Instant(vec![DateTime::<Utc>::from_naive_utc_and_offset(datetime, Utc)]),
+            MultiValues::Instant(vec![datetime.assume_utc().into()]),
         ]);
     }
     #[cfg(feature = "url")]

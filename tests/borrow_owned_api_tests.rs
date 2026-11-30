@@ -15,8 +15,6 @@ use std::time::Duration;
 
 #[cfg(all(feature = "converter", feature = "big-decimal"))]
 use bigdecimal::BigDecimal;
-#[cfg(all(feature = "converter", feature = "chrono"))]
-use chrono::NaiveDate;
 #[cfg(all(feature = "converter", feature = "big-integer"))]
 use num_bigint::BigInt;
 #[cfg(feature = "converter")]
@@ -33,6 +31,10 @@ use qubit_value::ValueRef;
 use serde_json::Value as JsonValue;
 #[cfg(all(feature = "converter", feature = "json"))]
 use serde_json::json;
+#[cfg(all(feature = "converter", feature = "time"))]
+use time::Date;
+#[cfg(all(feature = "converter", feature = "time"))]
+use time::Month;
 #[cfg(all(feature = "converter", feature = "url"))]
 use url::Url;
 
@@ -111,16 +113,16 @@ fn test_rich_collection_views_keep_original_payloads() {
             *url
         );
     }
-    #[cfg(feature = "chrono")]
+    #[cfg(feature = "time")]
     {
-        let date = NaiveDate::from_ymd_opt(2026, 9, 10).unwrap();
+        let date = Date::from_calendar_date(2026, Month::try_from(9).unwrap(), 10).unwrap();
         let values = MultiValues::Date(vec![date]);
         let item = values.view().get(0).unwrap();
         let ValueRef::Date(borrowed) = item else {
             panic!("date view")
         };
-        assert!(eq(borrowed, &values.get_slice::<NaiveDate>().unwrap()[0]));
-        assert_eq!(DataConverter::from(item).to::<NaiveDate>().unwrap(), date);
+        assert!(eq(borrowed, &values.get_slice::<Date>().unwrap()[0]));
+        assert_eq!(DataConverter::from(item).to::<Date>().unwrap(), date);
     }
     #[cfg(feature = "big-integer")]
     {

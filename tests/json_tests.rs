@@ -21,14 +21,6 @@ use std::time::Duration;
 
 #[cfg(all(feature = "converter", feature = "json", feature = "big-decimal"))]
 use bigdecimal::BigDecimal;
-#[cfg(all(feature = "converter", feature = "json", feature = "chrono"))]
-use chrono::DateTime;
-#[cfg(all(feature = "converter", feature = "json", feature = "chrono"))]
-use chrono::NaiveDate;
-#[cfg(all(feature = "converter", feature = "json", feature = "chrono"))]
-use chrono::NaiveTime;
-#[cfg(all(feature = "converter", feature = "json", feature = "chrono"))]
-use chrono::Utc;
 #[cfg(all(feature = "converter", feature = "json", feature = "big-integer"))]
 use num_bigint::BigInt;
 #[cfg(all(feature = "converter", feature = "json"))]
@@ -63,6 +55,14 @@ use serde_json::from_str;
 use serde_json::json;
 #[cfg(all(feature = "converter", feature = "json"))]
 use serde_json::to_string;
+#[cfg(all(feature = "converter", feature = "json", feature = "time"))]
+use time::Date;
+#[cfg(all(feature = "converter", feature = "json", feature = "time"))]
+use time::Month;
+use time::PrimitiveDateTime;
+#[cfg(all(feature = "converter", feature = "json", feature = "time"))]
+use time::Time;
+#[cfg(all(feature = "converter", feature = "json", feature = "time"))]
 #[cfg(all(feature = "converter", feature = "json", feature = "url"))]
 use url::Url;
 
@@ -412,22 +412,19 @@ fn test_natural_json_projects_every_scalar_variant() {
     assert!(Value::Float32(f32::NAN).to_json_value().is_err());
     assert_scalar!(Value::String("text".to_string()), json!("text"));
     assert_scalar!(Value::Duration(Duration::from_secs(1)), json!("1000ms"));
-    #[cfg(feature = "chrono")]
+    #[cfg(feature = "time")]
     {
         assert_scalar!(
-            Value::Date(NaiveDate::from_ymd_opt(2025, 1, 1).unwrap()),
+            Value::Date(Date::from_calendar_date(2025, Month::try_from(1).unwrap(), 1).unwrap()),
             json!("2025-01-01")
         );
-        assert_scalar!(
-            Value::Time(NaiveTime::from_hms_opt(1, 2, 3).unwrap()),
-            json!("01:02:03")
+        assert_scalar!(Value::Time(Time::from_hms(1, 2, 3).unwrap()), json!("01:02:03"));
+        let datetime = PrimitiveDateTime::new(
+            Date::from_calendar_date(2025, Month::try_from(1).unwrap(), 1).unwrap(),
+            Time::from_hms(1, 2, 3).unwrap(),
         );
-        let datetime = NaiveDate::from_ymd_opt(2025, 1, 1)
-            .unwrap()
-            .and_hms_opt(1, 2, 3)
-            .unwrap();
         assert_scalar!(Value::DateTime(datetime), json!("2025-01-01 01:02:03"));
-        let instant = DateTime::<Utc>::from_naive_utc_and_offset(datetime, Utc);
+        let instant = datetime.assume_utc().into();
         assert_scalar!(Value::Instant(instant), json!("2025-01-01 01:02:03 UTC"));
     }
     #[cfg(feature = "big-integer")]
@@ -611,22 +608,24 @@ fn test_natural_json_projects_every_collection_variant() {
         MultiValues::String(vec!["a".to_string(), "b".to_string()]),
         json!(["a", "b"])
     );
-    #[cfg(feature = "chrono")]
+    #[cfg(feature = "time")]
     {
         assert_collection!(
-            MultiValues::Date(vec![NaiveDate::from_ymd_opt(2025, 1, 1).unwrap()]),
+            MultiValues::Date(vec![
+                Date::from_calendar_date(2025, Month::try_from(1).unwrap(), 1).unwrap()
+            ]),
             json!(["2025-01-01"])
         );
         assert_collection!(
-            MultiValues::Time(vec![NaiveTime::from_hms_opt(1, 2, 3).unwrap()]),
+            MultiValues::Time(vec![Time::from_hms(1, 2, 3).unwrap()]),
             json!(["01:02:03"])
         );
-        let datetime = NaiveDate::from_ymd_opt(2025, 1, 1)
-            .unwrap()
-            .and_hms_opt(1, 2, 3)
-            .unwrap();
+        let datetime = PrimitiveDateTime::new(
+            Date::from_calendar_date(2025, Month::try_from(1).unwrap(), 1).unwrap(),
+            Time::from_hms(1, 2, 3).unwrap(),
+        );
         assert_collection!(MultiValues::DateTime(vec![datetime]), json!(["2025-01-01 01:02:03"]));
-        let instant = DateTime::<Utc>::from_naive_utc_and_offset(datetime, Utc);
+        let instant = datetime.assume_utc().into();
         assert_collection!(MultiValues::Instant(vec![instant]), json!(["2025-01-01 01:02:03 UTC"]));
     }
     #[cfg(feature = "big-integer")]

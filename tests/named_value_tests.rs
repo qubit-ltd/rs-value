@@ -10,16 +10,6 @@
 //! Verifies named scalar mutation, typed access, identity, and wire
 //! serialization through the public API.
 
-#[cfg(feature = "chrono")]
-use chrono::DateTime as UtcDateTime;
-#[cfg(feature = "chrono")]
-use chrono::NaiveDate;
-#[cfg(feature = "chrono")]
-use chrono::NaiveDateTime;
-#[cfg(feature = "chrono")]
-use chrono::NaiveTime;
-#[cfg(feature = "chrono")]
-use chrono::Utc;
 #[cfg(feature = "json")]
 use qubit_budget::BudgetError;
 #[cfg(feature = "json")]
@@ -42,6 +32,16 @@ use serde_json::json;
 use serde_json::to_value;
 #[cfg(feature = "json")]
 use serde_json::to_vec;
+#[cfg(feature = "time")]
+use time::Date;
+#[cfg(feature = "time")]
+use time::Month;
+#[cfg(feature = "time")]
+use time::PrimitiveDateTime;
+#[cfg(feature = "time")]
+use time::Time;
+#[cfg(feature = "time")]
+use time::UtcDateTime;
 
 #[cfg(feature = "json")]
 #[test]
@@ -346,53 +346,52 @@ fn test_named_value_get_string() {
     assert_eq!(nv.value().get_string().unwrap(), "hello");
 }
 
-#[cfg(feature = "chrono")]
+#[cfg(feature = "time")]
 #[test]
 fn test_named_value_get_date() {
-    let nv = NamedValue::new("d", Value::Date(NaiveDate::from_ymd_opt(2020, 5, 17).unwrap()));
+    let nv = NamedValue::new(
+        "d",
+        Value::Date(Date::from_calendar_date(2020, Month::try_from(5).unwrap(), 17).unwrap()),
+    );
     assert_eq!(
         nv.value().get_date().unwrap(),
-        NaiveDate::from_ymd_opt(2020, 5, 17).unwrap()
+        Date::from_calendar_date(2020, Month::try_from(5).unwrap(), 17).unwrap()
     );
 }
 
-#[cfg(feature = "chrono")]
+#[cfg(feature = "time")]
 #[test]
 fn test_named_value_get_time() {
-    let nv = NamedValue::new(
-        "t",
-        Value::Time(NaiveTime::from_hms_milli_opt(13, 14, 15, 123).unwrap()),
-    );
+    let nv = NamedValue::new("t", Value::Time(Time::from_hms_milli(13, 14, 15, 123).unwrap()));
     assert_eq!(
         nv.value().get_time().unwrap(),
-        NaiveTime::from_hms_milli_opt(13, 14, 15, 123).unwrap()
+        Time::from_hms_milli(13, 14, 15, 123).unwrap()
     );
 }
 
-#[cfg(feature = "chrono")]
+#[cfg(feature = "time")]
 #[test]
 fn test_named_value_get_datetime() {
     let nv = NamedValue::new(
         "dt",
-        Value::DateTime(NaiveDateTime::new(
-            NaiveDate::from_ymd_opt(2021, 6, 7).unwrap(),
-            NaiveTime::from_hms_opt(8, 9, 10).unwrap(),
+        Value::DateTime(PrimitiveDateTime::new(
+            Date::from_calendar_date(2021, Month::try_from(6).unwrap(), 7).unwrap(),
+            Time::from_hms(8, 9, 10).unwrap(),
         )),
     );
     assert_eq!(
         nv.value().get_datetime().unwrap(),
-        NaiveDateTime::new(
-            NaiveDate::from_ymd_opt(2021, 6, 7).unwrap(),
-            NaiveTime::from_hms_opt(8, 9, 10).unwrap(),
+        PrimitiveDateTime::new(
+            Date::from_calendar_date(2021, Month::try_from(6).unwrap(), 7).unwrap(),
+            Time::from_hms(8, 9, 10).unwrap(),
         )
     );
 }
 
-#[cfg(feature = "chrono")]
+#[cfg(feature = "time")]
 #[test]
 fn test_named_value_get_instant() {
-    let inst: UtcDateTime<Utc> =
-        UtcDateTime::from_timestamp(1_700_000_000, 0).expect("fixed test instant must be valid");
+    let inst: UtcDateTime = UtcDateTime::from_unix_timestamp(1_700_000_000).expect("fixed test instant must be valid");
     let nv = NamedValue::new("inst", Value::Instant(inst));
     assert_eq!(nv.value().get_instant().unwrap(), inst);
 }
@@ -520,53 +519,55 @@ fn test_named_value_set_get_string() {
     assert_eq!(s, "hello");
 }
 
-#[cfg(feature = "chrono")]
+#[cfg(feature = "time")]
 #[test]
 fn test_named_value_set_get_date() {
-    let mut nv = NamedValue::new("d", Value::Date(NaiveDate::from_ymd_opt(2000, 1, 1).unwrap()));
-    let date = NaiveDate::from_ymd_opt(2020, 5, 17).unwrap();
+    let mut nv = NamedValue::new(
+        "d",
+        Value::Date(Date::from_calendar_date(2000, Month::try_from(1).unwrap(), 1).unwrap()),
+    );
+    let date = Date::from_calendar_date(2020, Month::try_from(5).unwrap(), 17).unwrap();
     nv.value_mut().set(date);
-    let got: NaiveDate = nv.value().get().unwrap();
+    let got: Date = nv.value().get().unwrap();
     assert_eq!(got, date);
 }
 
-#[cfg(feature = "chrono")]
+#[cfg(feature = "time")]
 #[test]
 fn test_named_value_set_get_time() {
-    let mut nv = NamedValue::new("t", Value::Time(NaiveTime::from_hms_opt(0, 0, 0).unwrap()));
-    let time = NaiveTime::from_hms_milli_opt(13, 14, 15, 123).unwrap();
+    let mut nv = NamedValue::new("t", Value::Time(Time::from_hms(0, 0, 0).unwrap()));
+    let time = Time::from_hms_milli(13, 14, 15, 123).unwrap();
     nv.value_mut().set(time);
-    let got: NaiveTime = nv.value().get().unwrap();
+    let got: Time = nv.value().get().unwrap();
     assert_eq!(got, time);
 }
 
-#[cfg(feature = "chrono")]
+#[cfg(feature = "time")]
 #[test]
 fn test_named_value_set_get_datetime() {
     let mut nv = NamedValue::new(
         "dt",
-        Value::DateTime(NaiveDateTime::new(
-            NaiveDate::from_ymd_opt(2000, 1, 1).unwrap(),
-            NaiveTime::from_hms_opt(0, 0, 0).unwrap(),
+        Value::DateTime(PrimitiveDateTime::new(
+            Date::from_calendar_date(2000, Month::try_from(1).unwrap(), 1).unwrap(),
+            Time::from_hms(0, 0, 0).unwrap(),
         )),
     );
-    let dt = NaiveDateTime::new(
-        NaiveDate::from_ymd_opt(2021, 6, 7).unwrap(),
-        NaiveTime::from_hms_opt(8, 9, 10).unwrap(),
+    let dt = PrimitiveDateTime::new(
+        Date::from_calendar_date(2021, Month::try_from(6).unwrap(), 7).unwrap(),
+        Time::from_hms(8, 9, 10).unwrap(),
     );
     nv.value_mut().set(dt);
-    let got: NaiveDateTime = nv.value().get().unwrap();
+    let got: PrimitiveDateTime = nv.value().get().unwrap();
     assert_eq!(got, dt);
 }
 
-#[cfg(feature = "chrono")]
+#[cfg(feature = "time")]
 #[test]
 fn test_named_value_set_get_instant() {
-    let inst: UtcDateTime<Utc> =
-        UtcDateTime::from_timestamp(1_700_000_000, 0).expect("fixed test instant must be valid");
+    let inst: UtcDateTime = UtcDateTime::from_unix_timestamp(1_700_000_000).expect("fixed test instant must be valid");
     let mut nv = NamedValue::new("inst", Value::Instant(inst));
     nv.value_mut().set(inst);
-    let got: UtcDateTime<Utc> = nv.value().get().unwrap();
+    let got: UtcDateTime = nv.value().get().unwrap();
     assert_eq!(got, inst);
 }
 

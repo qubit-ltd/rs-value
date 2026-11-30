@@ -3,7 +3,7 @@
 [中文版](design.zh_CN.md) · [README](../README.md) · [User guide](user_guide.md) · [API documentation](https://docs.rs/qubit-value)
 
 This document records the architectural boundaries and compatibility rules for
-`qubit-value` 0.13. It is aimed at maintainers of this crate and authors of
+`qubit-value` 0.14. It is aimed at maintainers of this crate and authors of
 protocols or downstream crates that build on its value model.
 
 <a id="scope"></a>
@@ -259,7 +259,7 @@ collection shape uses an array of payloads under that same tag.
 | `Int128` / `int128`, `UInt128` / `uint128`, `BigInteger` / `biginteger` | Canonical base-10 integer text inside a JSON string; no plus sign, redundant leading zeroes, or negative zero. Native-width values must also fit their range. | `"123"` |
 | `BigDecimal` / `bigdecimal` | Strict object; `coefficient` is a canonical base-10 integer string, `scale` is an `i64`, and the value is coefficient × 10^(-scale). `abs(scale) ≤ 150000`. | `{"coefficient":"1234500","scale":4}` means `123.4500`. |
 | `Duration` / `duration` | Strict object with `secs: u64` and `nanos < 1000000000`. | `{"secs":1,"nanos":2}` |
-| `Date` / `date` | Chrono `%F` canonical output, checked by formatting the parsed date again; no additional range restriction. | `"2026-07-14"` |
+| `Date` / `date` | `time` `%F` canonical output, checked by formatting the parsed date again; no additional range restriction. | `"2026-07-14"` |
 | `Time` / `time` | `%H:%M:%S%.f`; fractional precision follows the current formatter's canonical output. | `"01:02:03"` |
 | `DateTime` / `datetime` | `%Y-%m-%dT%H:%M:%S%.f`, without a timezone; retains current year rules. | `"2026-07-14T01:02:03"` |
 | `Instant` / `instant` | UTC RFC3339, AutoSi fractional precision, `Z` suffix; UTC year `0..=9999`. | `"2026-07-14T01:02:03Z"` |
@@ -395,7 +395,7 @@ declaration.
 | Feature | Architectural effect |
 | --- | --- |
 | `converter` | Enables policy-based scalar and collection conversion |
-| `chrono` | Materializes `Date`, `Time`, `DateTime`, and `Instant` |
+| `time` | Materializes `Date`, `Time`, `DateTime`, and `Instant` |
 | `big-integer` | Materializes `BigInteger` |
 | `big-decimal` | Materializes `BigDecimal` and its bounded Wire form |
 | `big-number` | Compatibility alias for both big-number features |

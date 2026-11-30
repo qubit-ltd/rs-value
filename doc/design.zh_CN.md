@@ -2,7 +2,7 @@
 
 [English version](design.md) · [README](../README.zh_CN.md) · [用户手册](user_guide.zh_CN.md) · [API 文档](https://docs.rs/qubit-value)
 
-本文记录 `qubit-value` 0.13 的架构边界与兼容性规则，面向本 crate 的维护者，以及基于这套
+本文记录 `qubit-value` 0.14 的架构边界与兼容性规则，面向本 crate 的维护者，以及基于这套
 值模型设计协议或下游 crate 的开发者。
 
 <a id="scope"></a>
@@ -183,7 +183,7 @@ envelope；集合形态则在同一 tag 下使用 payload 数组。
 | `Int128` / `int128`、`UInt128` / `uint128`、`BigInteger` / `biginteger` | JSON 字符串中的规范十进制整数文本；不能有加号、多余前导零或负零。原生宽度类型还必须在自身范围内。 | `"123"` |
 | `BigDecimal` / `bigdecimal` | 严格对象；`coefficient` 是规范十进制整数字符串，`scale` 是 `i64`，数值为 coefficient × 10^(-scale)。`abs(scale) ≤ 150000`。 | `{"coefficient":"1234500","scale":4}` 表示 `123.4500`。 |
 | `Duration` / `duration` | 严格对象，`secs: u64` 且 `nanos < 1000000000`。 | `{"secs":1,"nanos":2}` |
-| `Date` / `date` | chrono `%F` 规范输出；通过重新格式化解析结果检查规范性，不额外缩窄日期范围。 | `"2026-07-14"` |
+| `Date` / `date` | time `%F` 规范输出；通过重新格式化解析结果检查规范性，不额外缩窄日期范围。 | `"2026-07-14"` |
 | `Time` / `time` | `%H:%M:%S%.f`；小数精度遵循当前 formatter 的规范输出。 | `"01:02:03"` |
 | `DateTime` / `datetime` | `%Y-%m-%dT%H:%M:%S%.f`，不带时区；保留当前年份规则。 | `"2026-07-14T01:02:03"` |
 | `Instant` / `instant` | UTC RFC3339，AutoSi 小数精度，使用 `Z` 后缀；UTC 年份 `0..=9999`。 | `"2026-07-14T01:02:03Z"` |
@@ -298,7 +298,7 @@ session 前执行一次新的保守 payload preflight。最终 session 仍会权
 | Feature | 架构影响 |
 | --- | --- |
 | `converter` | 启用按策略转换标量和集合 |
-| `chrono` | 物化 `Date`、`Time`、`DateTime` 和 `Instant` |
+| `time` | 物化 `Date`、`Time`、`DateTime` 和 `Instant` |
 | `big-integer` | 物化 `BigInteger` |
 | `big-decimal` | 物化 `BigDecimal` 及其有界 Wire 表示 |
 | `big-number` | 同时启用两个大数 feature 的兼容别名 |

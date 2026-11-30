@@ -10,24 +10,12 @@
 
 #[cfg(feature = "all")]
 use std::collections::HashMap;
-#[cfg(all(feature = "chrono", feature = "json"))]
+#[cfg(all(feature = "time", feature = "json"))]
 use std::str::from_utf8;
 use std::time::Duration;
 
 #[cfg(feature = "big-decimal")]
 use bigdecimal::BigDecimal;
-#[cfg(feature = "all")]
-use chrono::DateTime;
-#[cfg(feature = "chrono")]
-use chrono::NaiveDate;
-#[cfg(feature = "all")]
-use chrono::NaiveDateTime;
-#[cfg(feature = "all")]
-use chrono::NaiveTime;
-#[cfg(feature = "chrono")]
-use chrono::TimeZone;
-#[cfg(feature = "chrono")]
-use chrono::Utc;
 #[cfg(feature = "big-decimal")]
 use num_bigint::BigInt;
 use qubit_datatype::DataType;
@@ -38,14 +26,14 @@ use qubit_value::Value;
 use qubit_value::ValueContainer;
 #[cfg(feature = "all")]
 use qubit_value::ValueWireDecodeError;
-#[cfg(feature = "chrono")]
+#[cfg(feature = "time")]
 use qubit_value::ValueWireEncodeError;
-#[cfg(feature = "chrono")]
+#[cfg(feature = "time")]
 use qubit_value::ValueWirePayloadRefV1;
 use qubit_value::ValueWirePayloadV1;
 #[cfg(feature = "json")]
 use qubit_value::ValueWirePayloadV1Seed;
-#[cfg(feature = "chrono")]
+#[cfg(feature = "time")]
 use qubit_value::ValueWireRefV1;
 use qubit_value::ValueWireV1;
 use qubit_value::ValueWireV1Seed;
@@ -66,8 +54,18 @@ use serde::forward_to_deserialize_any;
 use serde_json::from_slice;
 use serde_json::json;
 use serde_json::to_value;
-#[cfg(feature = "chrono")]
+#[cfg(feature = "time")]
 use serde_json::to_vec;
+#[cfg(feature = "time")]
+use time::Date;
+#[cfg(feature = "time")]
+use time::Month;
+#[cfg(feature = "time")]
+use time::PrimitiveDateTime;
+#[cfg(feature = "time")]
+use time::Time;
+#[cfg(feature = "time")]
+use time::UtcDateTime;
 #[cfg(feature = "all")]
 use url::Url;
 
@@ -415,77 +413,104 @@ fn test_ron_big_decimal_rejects_invalid_payload() {
     }
 }
 
-#[cfg(feature = "chrono")]
+#[cfg(feature = "time")]
 #[test]
 fn test_wire_instant_rejects_extended_years() {
-    for year in [-1, 10000] {
-        let instant = Utc.with_ymd_and_hms(year, 1, 1, 0, 0, 0).unwrap();
-        let value = Value::Instant(instant);
-        assert!(
-            matches!(ValueWireV1::try_from(value.clone()), Err(ValueWireEncodeError::InstantYearOutOfRange { year: actual }) if actual == year)
-        );
-        assert!(
-            matches!(ValueWireRefV1::try_from(&value), Err(ValueWireEncodeError::InstantYearOutOfRange { year: actual }) if actual == year)
-        );
-        assert!(
-            matches!(ValueWirePayloadV1::try_from(value.clone()), Err(ValueWireEncodeError::InstantYearOutOfRange { year: actual }) if actual == year)
-        );
-        assert!(
-            matches!(ValueWirePayloadRefV1::try_from(&value), Err(ValueWireEncodeError::InstantYearOutOfRange { year: actual }) if actual == year)
-        );
-
-        let values = MultiValues::Instant(vec![instant]);
-        assert!(
-            matches!(ValueWireV1::try_from(ValueContainer::Collection(values.clone())), Err(ValueWireEncodeError::InstantYearOutOfRange { year: actual }) if actual == year)
-        );
-        assert!(
-            matches!(ValueWireRefV1::try_from(&ValueContainer::Collection(values.clone())), Err(ValueWireEncodeError::InstantYearOutOfRange { year: actual }) if actual == year)
-        );
-        assert!(
-            matches!(ValueWirePayloadV1::try_from(ValueContainer::Collection(values.clone())), Err(ValueWireEncodeError::InstantYearOutOfRange { year: actual }) if actual == year)
-        );
-        assert!(
-            matches!(ValueWirePayloadRefV1::try_from(&ValueContainer::Collection(values.clone())), Err(ValueWireEncodeError::InstantYearOutOfRange { year: actual }) if actual == year)
-        );
-        assert!(to_vec(&NamedValue::new("field", value)).is_err());
-        assert!(to_vec(&NamedMultiValues::new("field", values)).is_err());
-    }
-}
-
-#[cfg(feature = "chrono")]
-#[test]
-fn test_wire_instant_rejects_mixed_out_of_range_collection_and_accepts_empty() {
-    let valid = Utc.with_ymd_and_hms(2026, 1, 1, 0, 0, 0).unwrap();
-    let invalid = Utc.with_ymd_and_hms(10000, 1, 1, 0, 0, 0).unwrap();
-    let values = MultiValues::Instant(vec![valid, invalid]);
+    let instant: UtcDateTime =
+        PrimitiveDateTime::new(Date::from_calendar_date(-1, Month::January, 1).unwrap(), Time::MIDNIGHT)
+            .assume_utc()
+            .into();
+    let value = Value::Instant(instant);
+    assert!(matches!(
+        ValueWireV1::try_from(value.clone()),
+        Err(ValueWireEncodeError::InstantYearOutOfRange { year: -1 })
+    ));
+    assert!(matches!(
+        ValueWireRefV1::try_from(&value),
+        Err(ValueWireEncodeError::InstantYearOutOfRange { year: -1 })
+    ));
+    assert!(matches!(
+        ValueWirePayloadV1::try_from(value.clone()),
+        Err(ValueWireEncodeError::InstantYearOutOfRange { year: -1 })
+    ));
+    assert!(matches!(
+        ValueWirePayloadRefV1::try_from(&value),
+        Err(ValueWireEncodeError::InstantYearOutOfRange { year: -1 })
+    ));
+    let values = MultiValues::Instant(vec![instant]);
     assert!(matches!(
         ValueWireV1::try_from(ValueContainer::Collection(values.clone())),
-        Err(ValueWireEncodeError::InstantYearOutOfRange { year: 10000 })
+        Err(ValueWireEncodeError::InstantYearOutOfRange { year: -1 })
+    ));
+    assert!(matches!(
+        ValueWireRefV1::try_from(&ValueContainer::Collection(values.clone())),
+        Err(ValueWireEncodeError::InstantYearOutOfRange { year: -1 })
     ));
     assert!(matches!(
         ValueWirePayloadV1::try_from(ValueContainer::Collection(values.clone())),
-        Err(ValueWireEncodeError::InstantYearOutOfRange { year: 10000 })
+        Err(ValueWireEncodeError::InstantYearOutOfRange { year: -1 })
+    ));
+    assert!(matches!(
+        ValueWirePayloadRefV1::try_from(&ValueContainer::Collection(values.clone())),
+        Err(ValueWireEncodeError::InstantYearOutOfRange { year: -1 })
+    ));
+    assert!(to_vec(&NamedValue::new("field", value)).is_err());
+    assert!(to_vec(&NamedMultiValues::new("field", values)).is_err());
+
+    #[cfg(feature = "json")]
+    for year in ["-0001", "10000"] {
+        let input = format!(r#"{{"version":1,"value":{{"scalar":{{"instant":"{year}-01-01T00:00:00Z"}}}}}}"#);
+        assert!(ValueWireV1::decode_json_slice(input.as_bytes()).is_err());
+    }
+}
+
+#[cfg(feature = "time")]
+#[test]
+fn test_wire_instant_rejects_mixed_out_of_range_collection_and_accepts_empty() {
+    let valid: UtcDateTime = PrimitiveDateTime::new(
+        Date::from_calendar_date(2026, Month::January, 1).unwrap(),
+        Time::MIDNIGHT,
+    )
+    .assume_utc()
+    .into();
+    let invalid: UtcDateTime =
+        PrimitiveDateTime::new(Date::from_calendar_date(-1, Month::January, 1).unwrap(), Time::MIDNIGHT)
+            .assume_utc()
+            .into();
+    let values = MultiValues::Instant(vec![valid, invalid]);
+    assert!(matches!(
+        ValueWireV1::try_from(ValueContainer::Collection(values.clone())),
+        Err(ValueWireEncodeError::InstantYearOutOfRange { year: -1 })
+    ));
+    assert!(matches!(
+        ValueWirePayloadV1::try_from(ValueContainer::Collection(values.clone())),
+        Err(ValueWireEncodeError::InstantYearOutOfRange { year: -1 })
     ));
     let mixed = ValueContainer::Collection(values);
     assert!(matches!(
         ValueWireRefV1::try_from(&mixed),
-        Err(ValueWireEncodeError::InstantYearOutOfRange { year: 10000 })
+        Err(ValueWireEncodeError::InstantYearOutOfRange { year: -1 })
     ));
     assert!(matches!(
         ValueWirePayloadRefV1::try_from(&mixed),
-        Err(ValueWireEncodeError::InstantYearOutOfRange { year: 10000 })
+        Err(ValueWireEncodeError::InstantYearOutOfRange { year: -1 })
     ));
-
-    let empty = ValueContainer::Collection(MultiValues::Instant(Vec::new()));
-    assert!(ValueWireV1::try_from(empty).is_ok());
+    assert!(ValueWireV1::try_from(ValueContainer::Collection(MultiValues::Instant(Vec::new()))).is_ok());
     assert!(ValueWireV1::try_from(ValueContainer::new_unset_scalar(DataType::Instant)).is_ok());
 }
 
-#[cfg(all(feature = "chrono", feature = "json"))]
+#[cfg(all(feature = "time", feature = "json"))]
 #[test]
 fn test_wire_instant_year_boundaries_round_trip() {
     for year in [0, 2026, 9999] {
-        let value = Value::Instant(Utc.with_ymd_and_hms(year, 1, 1, 0, 0, 0).unwrap());
+        let value = Value::Instant(
+            PrimitiveDateTime::new(
+                Date::from_calendar_date(year, Month::January, 1).unwrap(),
+                Time::MIDNIGHT,
+            )
+            .assume_utc()
+            .into(),
+        );
         let wire = ValueWireV1::try_from(value).expect("in-range instant should encode");
         let bytes = to_vec(&wire).expect("in-range instant should serialize");
         assert_eq!(
@@ -529,7 +554,7 @@ fn collection_payload_error_without_location(payload: &str) -> String {
         .to_owned()
 }
 
-#[cfg(feature = "chrono")]
+#[cfg(feature = "time")]
 #[test]
 fn test_wire_date_collection_reports_first_item_error_before_tail_error() {
     let valid = r#"{"version":1,"value":{"collection":{"date":["2026-07-14"]}}}"#;
@@ -543,8 +568,7 @@ fn test_wire_date_collection_reports_first_item_error_before_tail_error() {
     let first_only = r#"{"collection":{"date":["not-a-date"]}}"#;
     let with_tail = r#"{"collection":{"date":["not-a-date",3]}}"#;
     let first_error = collection_payload_error_without_location(first_only);
-    let date_error = "not-a-date"
-        .parse::<NaiveDate>()
+    let date_error = Date::parse("not-a-date", &time::macros::format_description!("[year]-[month]-[day]"))
         .expect_err("invalid date text must fail to parse")
         .to_string();
     assert!(first_error.contains(&date_error), "{first_error}");
@@ -598,10 +622,10 @@ fn test_wire_decimal_collection_reports_first_item_error_before_tail_error() {
 #[cfg(feature = "all")]
 #[test]
 fn test_wire_payload_adapters_cover_every_value_type() {
-    let date = NaiveDate::from_ymd_opt(2025, 1, 2).expect("valid date");
-    let time = NaiveTime::from_hms_opt(3, 4, 5).expect("valid time");
-    let datetime = NaiveDateTime::new(date, time);
-    let instant = DateTime::<Utc>::from_timestamp(1_735_776_000, 0).expect("valid instant");
+    let date = Date::from_calendar_date(2025, Month::try_from(1).unwrap(), 2).expect("valid date");
+    let time = Time::from_hms(3, 4, 5).expect("valid time");
+    let datetime = PrimitiveDateTime::new(date, time);
+    let instant = UtcDateTime::from_unix_timestamp(1_735_776_000).expect("valid instant");
     let map = HashMap::from([(String::from("key"), String::from("value"))]);
     let values = vec![
         Value::Bool(true),

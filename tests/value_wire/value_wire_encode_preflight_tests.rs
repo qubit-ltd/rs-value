@@ -21,14 +21,6 @@ use std::time::Duration;
 
 #[cfg(feature = "big-decimal")]
 use bigdecimal::BigDecimal;
-#[cfg(feature = "chrono")]
-use chrono::DateTime;
-#[cfg(feature = "chrono")]
-use chrono::NaiveDate;
-#[cfg(feature = "chrono")]
-use chrono::NaiveTime;
-#[cfg(feature = "chrono")]
-use chrono::Utc;
 #[cfg(any(feature = "big-integer", feature = "big-decimal"))]
 use num_bigint::BigInt;
 #[cfg(feature = "big-integer")]
@@ -50,6 +42,14 @@ use qubit_value::ValueWireV1;
 use serde_json::Map;
 use serde_json::Value as JsonValue;
 use serde_json::json;
+#[cfg(feature = "time")]
+use time::Date;
+#[cfg(feature = "time")]
+use time::Month;
+use time::PrimitiveDateTime;
+#[cfg(feature = "time")]
+use time::Time;
+#[cfg(feature = "time")]
 #[cfg(feature = "url")]
 use url::Url;
 
@@ -607,12 +607,12 @@ fn test_new_u64_limits_preserves_unconfigured_dimensions() {
 
 #[test]
 fn test_check_value_traverses_every_scalar_shape_and_accumulates_nodes() {
-    #[cfg(feature = "chrono")]
+    #[cfg(feature = "time")]
     let (date, time, datetime, instant) = {
-        let date = NaiveDate::from_ymd_opt(2026, 9, 7).expect("valid date");
-        let time = NaiveTime::from_hms_opt(12, 34, 56).expect("valid time");
-        let datetime = date.and_time(time);
-        let instant = DateTime::<Utc>::from_naive_utc_and_offset(datetime, Utc);
+        let date = Date::from_calendar_date(2026, Month::try_from(9).unwrap(), 7).expect("valid date");
+        let time = Time::from_hms(12, 34, 56).expect("valid time");
+        let datetime = PrimitiveDateTime::new(date, time);
+        let instant = datetime.assume_utc().into();
         (date, time, datetime, instant)
     };
     let values = vec![
@@ -639,13 +639,13 @@ fn test_check_value_traverses_every_scalar_shape_and_accumulates_nodes() {
         #[cfg(feature = "big-decimal")]
         (Value::BigDecimal("7.5".parse::<BigDecimal>().expect("decimal")), 3),
         (Value::Duration(Duration::from_secs(1)), 3),
-        #[cfg(feature = "chrono")]
+        #[cfg(feature = "time")]
         (Value::Date(date), 1),
-        #[cfg(feature = "chrono")]
+        #[cfg(feature = "time")]
         (Value::Time(time), 1),
-        #[cfg(feature = "chrono")]
+        #[cfg(feature = "time")]
         (Value::DateTime(datetime), 1),
-        #[cfg(feature = "chrono")]
+        #[cfg(feature = "time")]
         (Value::Instant(instant), 1),
         #[cfg(feature = "url")]
         (Value::Url(Url::parse("https://example.com/path").expect("URL")), 1),

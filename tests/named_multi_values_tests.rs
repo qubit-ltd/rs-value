@@ -9,16 +9,6 @@
 //!
 //! Tests various functionalities of the named multi values container。
 
-#[cfg(feature = "chrono")]
-use chrono::DateTime as UtcDateTime;
-#[cfg(feature = "chrono")]
-use chrono::NaiveDate;
-#[cfg(feature = "chrono")]
-use chrono::NaiveDateTime;
-#[cfg(feature = "chrono")]
-use chrono::NaiveTime;
-#[cfg(feature = "chrono")]
-use chrono::Utc;
 #[cfg(feature = "json")]
 use qubit_budget::BudgetError;
 #[cfg(feature = "json")]
@@ -42,6 +32,16 @@ use serde_json::json;
 use serde_json::to_value;
 #[cfg(feature = "json")]
 use serde_json::to_vec;
+#[cfg(feature = "time")]
+use time::Date;
+#[cfg(feature = "time")]
+use time::Month;
+#[cfg(feature = "time")]
+use time::PrimitiveDateTime;
+#[cfg(feature = "time")]
+use time::Time;
+#[cfg(feature = "time")]
+use time::UtcDateTime;
 
 #[cfg(feature = "json")]
 #[test]
@@ -268,55 +268,56 @@ fn test_nmv_get_string_list() {
     assert_eq!(v, vec!["a".to_string(), "b".to_string()]);
 }
 
-#[cfg(feature = "chrono")]
+#[cfg(feature = "time")]
 #[test]
 fn test_nmv_get_dates() {
     let nmv = NamedMultiValues::new(
         "d",
-        MultiValues::Date(vec![NaiveDate::from_ymd_opt(2020, 1, 2).unwrap()]),
+        MultiValues::Date(vec![
+            Date::from_calendar_date(2020, Month::try_from(1).unwrap(), 2).unwrap(),
+        ]),
     );
-    let v: Vec<NaiveDate> = nmv.values().get().unwrap();
-    assert_eq!(v, vec![NaiveDate::from_ymd_opt(2020, 1, 2).unwrap()]);
+    let v: Vec<Date> = nmv.values().get().unwrap();
+    assert_eq!(
+        v,
+        vec![Date::from_calendar_date(2020, Month::try_from(1).unwrap(), 2).unwrap()]
+    );
 }
 
-#[cfg(feature = "chrono")]
+#[cfg(feature = "time")]
 #[test]
 fn test_nmv_get_times() {
-    let nmv = NamedMultiValues::new(
-        "t",
-        MultiValues::Time(vec![NaiveTime::from_hms_milli_opt(1, 2, 3, 4).unwrap()]),
-    );
-    let v: Vec<NaiveTime> = nmv.values().get().unwrap();
-    assert_eq!(v, vec![NaiveTime::from_hms_milli_opt(1, 2, 3, 4).unwrap()]);
+    let nmv = NamedMultiValues::new("t", MultiValues::Time(vec![Time::from_hms_milli(1, 2, 3, 4).unwrap()]));
+    let v: Vec<Time> = nmv.values().get().unwrap();
+    assert_eq!(v, vec![Time::from_hms_milli(1, 2, 3, 4).unwrap()]);
 }
 
-#[cfg(feature = "chrono")]
+#[cfg(feature = "time")]
 #[test]
 fn test_nmv_get_datetimes() {
     let nmv = NamedMultiValues::new(
         "dt",
-        MultiValues::DateTime(vec![NaiveDateTime::new(
-            NaiveDate::from_ymd_opt(2020, 1, 2).unwrap(),
-            NaiveTime::from_hms_opt(3, 4, 5).unwrap(),
+        MultiValues::DateTime(vec![PrimitiveDateTime::new(
+            Date::from_calendar_date(2020, Month::try_from(1).unwrap(), 2).unwrap(),
+            Time::from_hms(3, 4, 5).unwrap(),
         )]),
     );
-    let v: Vec<NaiveDateTime> = nmv.values().get().unwrap();
+    let v: Vec<PrimitiveDateTime> = nmv.values().get().unwrap();
     assert_eq!(
         v,
-        vec![NaiveDateTime::new(
-            NaiveDate::from_ymd_opt(2020, 1, 2).unwrap(),
-            NaiveTime::from_hms_opt(3, 4, 5).unwrap(),
+        vec![PrimitiveDateTime::new(
+            Date::from_calendar_date(2020, Month::try_from(1).unwrap(), 2).unwrap(),
+            Time::from_hms(3, 4, 5).unwrap(),
         )]
     );
 }
 
-#[cfg(feature = "chrono")]
+#[cfg(feature = "time")]
 #[test]
 fn test_nmv_get_instants() {
-    let now: UtcDateTime<Utc> =
-        UtcDateTime::from_timestamp(1_700_000_000, 0).expect("fixed test instant must be valid");
+    let now: UtcDateTime = UtcDateTime::from_unix_timestamp(1_700_000_000).expect("fixed test instant must be valid");
     let nmv = NamedMultiValues::new("inst", MultiValues::Instant(vec![now]));
-    let v: Vec<UtcDateTime<Utc>> = nmv.values().get().unwrap();
+    let v: Vec<UtcDateTime> = nmv.values().get().unwrap();
     assert_eq!(v, vec![now]);
 }
 

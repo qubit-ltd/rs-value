@@ -9,19 +9,11 @@
 //!
 //! Tests for core and structural `Value` operations.
 
-#[cfg(all(feature = "chrono", feature = "big-integer", feature = "big-decimal"))]
+#[cfg(all(feature = "time", feature = "big-integer", feature = "big-decimal"))]
 use std::str::FromStr;
 
-#[cfg(all(feature = "chrono", feature = "big-integer", feature = "big-decimal"))]
+#[cfg(all(feature = "time", feature = "big-integer", feature = "big-decimal"))]
 use bigdecimal::BigDecimal;
-#[cfg(feature = "chrono")]
-use chrono::DateTime;
-#[cfg(feature = "chrono")]
-use chrono::NaiveDate;
-#[cfg(feature = "chrono")]
-use chrono::NaiveTime;
-#[cfg(feature = "chrono")]
-use chrono::Utc;
 #[cfg(feature = "big-integer")]
 use num_bigint::BigInt;
 use qubit_datatype::DataType;
@@ -33,6 +25,16 @@ use qubit_value::ValueWireEncodeError;
 use qubit_value::ValueWireV1;
 #[cfg(feature = "json")]
 use serde_json::to_string;
+#[cfg(feature = "time")]
+use time::Date;
+#[cfg(feature = "time")]
+use time::Month;
+#[cfg(feature = "time")]
+use time::PrimitiveDateTime;
+#[cfg(feature = "time")]
+use time::Time;
+#[cfg(feature = "time")]
+use time::UtcDateTime;
 
 #[test]
 fn test_value_creation() {
@@ -192,35 +194,35 @@ fn test_value_ref_types() {
     assert_eq!(value.get_string().unwrap(), "world");
 }
 
-#[cfg(feature = "chrono")]
+#[cfg(feature = "time")]
 #[test]
 fn test_value_datetime_types() {
     // Test Date
-    let date = NaiveDate::from_ymd_opt(2024, 1, 15).unwrap();
+    let date = Date::from_calendar_date(2024, Month::try_from(1).unwrap(), 15).unwrap();
     let mut value = Value::Unset(DataType::Date);
     value.set(date);
     assert_eq!(value.get_date().unwrap(), date);
     assert_eq!(value.data_type(), DataType::Date);
 
     // Test Time
-    let time = NaiveTime::from_hms_opt(14, 30, 45).unwrap();
+    let time = Time::from_hms(14, 30, 45).unwrap();
     let mut value = Value::Unset(DataType::Time);
     value.set(time);
     assert_eq!(value.get_time().unwrap(), time);
     assert_eq!(value.data_type(), DataType::Time);
 
     // Test DateTime
-    let datetime = NaiveDate::from_ymd_opt(2024, 1, 15)
-        .unwrap()
-        .and_hms_opt(14, 30, 45)
-        .unwrap();
+    let datetime = PrimitiveDateTime::new(
+        Date::from_calendar_date(2024, Month::try_from(1).unwrap(), 15).unwrap(),
+        Time::from_hms(14, 30, 45).unwrap(),
+    );
     let mut value = Value::Unset(DataType::DateTime);
     value.set(datetime);
     assert_eq!(value.get_datetime().unwrap(), datetime);
     assert_eq!(value.data_type(), DataType::DateTime);
 
     // Test Instant
-    let instant = DateTime::<Utc>::from_timestamp(1_700_000_000, 0).expect("fixed test instant must be valid");
+    let instant = UtcDateTime::from_unix_timestamp(1_700_000_000).expect("fixed test instant must be valid");
     let mut value = Value::Unset(DataType::Instant);
     value.set(instant);
     assert_eq!(value.get_instant().unwrap(), instant);
@@ -252,7 +254,7 @@ fn test_set_on_non_empty_for_coverage() {
     assert_eq!(v.get_string().unwrap(), "world");
 }
 
-#[cfg(all(feature = "chrono", feature = "big-integer", feature = "big-decimal"))]
+#[cfg(all(feature = "time", feature = "big-integer", feature = "big-decimal"))]
 #[test]
 fn test_data_type_coverage_all_variants() {
     // Test data_type() method coverage for all data type variants
@@ -296,25 +298,23 @@ fn test_data_type_coverage_all_variants() {
     assert_eq!(Value::Float64(1.0).data_type(), DataType::Float64);
     assert_eq!(Value::String("test".to_string()).data_type(), DataType::String);
     assert_eq!(
-        Value::Date(NaiveDate::from_ymd_opt(2024, 1, 1).unwrap()).data_type(),
+        Value::Date(Date::from_calendar_date(2024, Month::try_from(1).unwrap(), 1).unwrap()).data_type(),
         DataType::Date
     );
     assert_eq!(
-        Value::Time(NaiveTime::from_hms_opt(12, 0, 0).unwrap()).data_type(),
+        Value::Time(Time::from_hms(12, 0, 0).unwrap()).data_type(),
         DataType::Time
     );
     assert_eq!(
-        Value::DateTime(
-            NaiveDate::from_ymd_opt(2024, 1, 1)
-                .unwrap()
-                .and_hms_opt(12, 0, 0)
-                .unwrap()
-        )
+        Value::DateTime(PrimitiveDateTime::new(
+            Date::from_calendar_date(2024, Month::try_from(1).unwrap(), 1).unwrap(),
+            Time::from_hms(12, 0, 0).unwrap()
+        ))
         .data_type(),
         DataType::DateTime
     );
     assert_eq!(
-        Value::Instant(DateTime::<Utc>::from_timestamp(1_700_000_000, 0).expect("fixed test instant must be valid"),)
+        Value::Instant(UtcDateTime::from_unix_timestamp(1_700_000_000).expect("fixed test instant must be valid"),)
             .data_type(),
         DataType::Instant
     );
@@ -325,7 +325,7 @@ fn test_data_type_coverage_all_variants() {
     );
 }
 
-#[cfg(all(feature = "chrono", feature = "big-integer", feature = "big-decimal"))]
+#[cfg(all(feature = "time", feature = "big-integer", feature = "big-decimal"))]
 #[test]
 fn test_is_unset_distinguishes_empty_inner_values() {
     assert!(!Value::Bool(true).is_unset());
@@ -343,19 +343,17 @@ fn test_is_unset_distinguishes_empty_inner_values() {
     assert!(!Value::Float32(1.0).is_unset());
     assert!(!Value::Float64(1.0).is_unset());
     assert!(!Value::String(String::new()).is_unset());
-    assert!(!Value::Date(NaiveDate::from_ymd_opt(2024, 1, 1).unwrap()).is_unset());
-    assert!(!Value::Time(NaiveTime::from_hms_opt(12, 0, 0).unwrap()).is_unset());
+    assert!(!Value::Date(Date::from_calendar_date(2024, Month::try_from(1).unwrap(), 1).unwrap()).is_unset());
+    assert!(!Value::Time(Time::from_hms(12, 0, 0).unwrap()).is_unset());
     assert!(
-        !Value::DateTime(
-            NaiveDate::from_ymd_opt(2024, 1, 1)
-                .unwrap()
-                .and_hms_opt(12, 0, 0)
-                .unwrap()
-        )
+        !Value::DateTime(PrimitiveDateTime::new(
+            Date::from_calendar_date(2024, Month::try_from(1).unwrap(), 1).unwrap(),
+            Time::from_hms(12, 0, 0).unwrap()
+        ))
         .is_unset()
     );
     assert!(
-        !Value::Instant(DateTime::<Utc>::from_timestamp(1_700_000_000, 0).expect("fixed test instant must be valid"),)
+        !Value::Instant(UtcDateTime::from_unix_timestamp(1_700_000_000).expect("fixed test instant must be valid"),)
             .is_unset()
     );
     assert!(!Value::BigInteger(BigInt::from(123)).is_unset());

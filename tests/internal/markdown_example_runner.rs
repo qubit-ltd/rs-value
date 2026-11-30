@@ -24,7 +24,7 @@ use super::super::MarkdownExample;
 
 const REQUIRED_EXTERN_NAMES: &[&str] = &[
     "bigdecimal",
-    "chrono",
+    "time",
     "qubit_budget",
     "qubit_datatype",
     "qubit_json",

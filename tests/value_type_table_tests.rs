@@ -18,12 +18,6 @@ use std::time::Duration;
 #[cfg(feature = "all")]
 use bigdecimal::BigDecimal;
 #[cfg(feature = "all")]
-use chrono::DateTime;
-#[cfg(feature = "all")]
-use chrono::NaiveDate;
-#[cfg(feature = "all")]
-use chrono::NaiveTime;
-#[cfg(feature = "all")]
 use num_bigint::BigInt;
 use qubit_datatype::DataType;
 use qubit_value::Value;
@@ -33,6 +27,16 @@ use qubit_value::ValueContainer;
 use serde_json::Map as JsonMap;
 #[cfg(feature = "all")]
 use serde_json::Value as JsonValue;
+#[cfg(feature = "all")]
+use time::Date;
+#[cfg(feature = "all")]
+use time::Month;
+#[cfg(feature = "all")]
+use time::PrimitiveDateTime;
+#[cfg(feature = "all")]
+use time::Time;
+#[cfg(feature = "all")]
+use time::UtcDateTime;
 #[cfg(feature = "all")]
 use url::Url;
 
@@ -63,16 +67,16 @@ fn value_for_data_type(data_type: DataType) -> Value {
         DataType::Float32 => Value::Float32(0.0),
         DataType::Float64 => Value::Float64(0.0),
         DataType::String => Value::String(String::new()),
-        DataType::Date => Value::Date(NaiveDate::from_ymd_opt(1970, 1, 1).expect("contract test date should be valid")),
-        DataType::Time => Value::Time(NaiveTime::from_hms_opt(0, 0, 0).expect("contract test time should be valid")),
-        DataType::DateTime => Value::DateTime(
-            NaiveDate::from_ymd_opt(1970, 1, 1)
-                .expect("contract test date should be valid")
-                .and_hms_opt(0, 0, 0)
-                .expect("contract test datetime should be valid"),
+        DataType::Date => Value::Date(
+            Date::from_calendar_date(1970, Month::try_from(1).unwrap(), 1).expect("contract test date should be valid"),
         ),
+        DataType::Time => Value::Time(Time::from_hms(0, 0, 0).expect("contract test time should be valid")),
+        DataType::DateTime => Value::DateTime(PrimitiveDateTime::new(
+            Date::from_calendar_date(1970, Month::January, 1).expect("contract test date should be valid"),
+            Time::MIDNIGHT,
+        )),
         DataType::Instant => {
-            Value::Instant(DateTime::from_timestamp(0, 0).expect("contract test instant should be valid"))
+            Value::Instant(UtcDateTime::from_unix_timestamp(0).expect("contract test instant should be valid"))
         }
         DataType::BigInteger => Value::BigInteger(BigInt::from(0)),
         DataType::BigDecimal => Value::BigDecimal(BigDecimal::from(0)),

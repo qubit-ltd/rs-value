@@ -9,7 +9,7 @@ fields, or other values whose concrete type is known at runtime. It explains
 how to keep those values type-safe without forcing every caller to create a
 different ad-hoc enum.
 
-The guide covers `qubit-value` 0.13. It focuses on the value layer. It does not
+The guide covers `qubit-value` 0.14. It focuses on the value layer. It does not
 turn `qubit-value` into a configuration service, schema registry, or persistent
 database. For ready-made key-value containers built directly on `Value`, see
 [`rs-config`](https://github.com/qubit-ltd/rs-config) and
@@ -112,8 +112,8 @@ The conversion example needs only these direct dependencies:
 <!-- minimal-dependencies: conversion -->
 ```toml
 [dependencies]
-qubit-value = { version = "0.13", default-features = false, features = ["converter"] }
-qubit-datatype = { version = "0.15", default-features = false, features = ["converter"] }
+qubit-value = { version = "0.14", default-features = false, features = ["converter"] }
+qubit-datatype = { version = "0.16", default-features = false, features = ["converter"] }
 ```
 
 Use the following dependencies to run every example in this guide. The scenario
@@ -122,8 +122,8 @@ additional crates support the Wire and embedded-document sections.
 
 ```toml
 [dependencies]
-qubit-value = { version = "0.13", features = ["all"] }
-qubit-datatype = { version = "0.15", default-features = false, features = ["converter"] }
+qubit-value = { version = "0.14", features = ["all"] }
+qubit-datatype = { version = "0.16", default-features = false, features = ["converter"] }
 bigdecimal = "0.4"
 qubit-budget = { version = "0.10", features = ["json"] }
 qubit-json = "0.12"
@@ -138,7 +138,7 @@ application:
 | Feature | Enables |
 | --- | --- |
 | `converter` | `Value::to`, `MultiValues::to_list`, and related conversion APIs |
-| `chrono` | `Date`, `Time`, `DateTime`, and `Instant` |
+| `time` | `Date`, `Time`, `DateTime`, and `Instant` |
 | `big-integer` | `BigInteger` |
 | `big-decimal` | `BigDecimal` |
 | `big-number` | Compatibility alias for `big-integer` and `big-decimal` |
@@ -146,10 +146,10 @@ application:
 | `json` | `Json` and bounded versioned JSON Wire encoding/decoding |
 | `natural-json` | Convenience alias for `converter` + `json`; their combination also enables Natural JSON |
 | `redact` | `Value` redacted views; the application also imports `Redact` from `qubit-redact` |
-| `all` | `converter`, `chrono`, `big-number`, `url`, `json`, `natural-json`, and `redact` |
+| `all` | `converter`, `time`, `big-number`, `url`, `json`, `natural-json`, and `redact` |
 
 When exchanging concrete values between builds, the producer and consumer must
-agree on the features needed by those values. A build without `chrono` can
+agree on the features needed by those values. A build without `time` can
 still understand an unset declaration such as `Unset(DataType::Date)`, but it
 cannot materialize a concrete `Date` payload.
 
@@ -175,10 +175,10 @@ used by this crate. The 25 variants are:
 | `Float32` | `f32` | — | 32-bit float; Wire requires finite values |
 | `Float64` | `f64` | — | 64-bit float; Wire requires finite values |
 | `String` | `String` | — | UTF-8 text |
-| `Date` | `chrono::NaiveDate` | `chrono` | Calendar date |
-| `Time` | `chrono::NaiveTime` | `chrono` | Time of day |
-| `DateTime` | `chrono::NaiveDateTime` | `chrono` | Date and local time |
-| `Instant` | `chrono::DateTime<chrono::Utc>` | `chrono` | UTC time point |
+| `Date` | `time::Date` | `time` | Calendar date |
+| `Time` | `time::Time` | `time` | Time of day |
+| `DateTime` | `time::PrimitiveDateTime` | `time` | Date and local time |
+| `Instant` | `time::DateTime<time::Utc>` | `time` | UTC time point |
 | `BigInteger` | `num_bigint::BigInt` | `big-integer` | Arbitrary-precision integer |
 | `BigDecimal` | `bigdecimal::BigDecimal` | `big-decimal` | Exact decimal with bounded Wire scale |
 | `Duration` | `std::time::Duration` | — | Seconds/nanoseconds in Wire; text conversion is policy-driven |
@@ -781,8 +781,8 @@ The natural JSON example needs these direct dependencies:
 <!-- minimal-dependencies: natural-json -->
 ```toml
 [dependencies]
-qubit-value = { version = "0.13", default-features = false, features = ["natural-json"] }
-qubit-datatype = { version = "0.15", default-features = false }
+qubit-value = { version = "0.14", default-features = false, features = ["natural-json"] }
+qubit-datatype = { version = "0.16", default-features = false }
 ```
 
 `natural-json` is a convenience alias for `converter` + `json`. Enabling both
@@ -832,7 +832,7 @@ This example uses the `redact` feature and `qubit-redact` directly:
 <!-- minimal-dependencies: redacted-output -->
 ```toml
 [dependencies]
-qubit-value = { version = "0.13", default-features = false, features = ["redact"] }
+qubit-value = { version = "0.14", default-features = false, features = ["redact"] }
 qubit-redact = { version = "0.10", default-features = false }
 ```
 
@@ -1074,7 +1074,7 @@ That is expected from Natural JSON. Replace `to_json_value()` with
 ## Limitations and best practices
 
 - Keep the feature sets of Wire producers and consumers explicit when concrete
-  `chrono`, big-number, URL, or JSON payloads cross a boundary.
+  `time`, big-number, URL, or JSON payloads cross a boundary.
 - Use `ValueContainer` whenever scalar versus collection is part of the input
   contract; do not infer shape from collection length.
 - Use bounded Wire decode entry points for untrusted complete JSON input. For an

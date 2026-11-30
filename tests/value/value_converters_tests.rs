@@ -14,14 +14,6 @@ use std::str::FromStr;
 
 #[cfg(feature = "big-decimal")]
 use bigdecimal::BigDecimal;
-#[cfg(feature = "chrono")]
-use chrono::DateTime;
-#[cfg(feature = "chrono")]
-use chrono::NaiveDate;
-#[cfg(feature = "chrono")]
-use chrono::NaiveTime;
-#[cfg(feature = "chrono")]
-use chrono::Utc;
 #[cfg(feature = "big-integer")]
 use num_bigint::BigInt;
 use qubit_datatype::BlankStringPolicy;
@@ -37,6 +29,15 @@ use qubit_datatype::StringConversionPolicy;
 use qubit_value::Value;
 use qubit_value::ValueError;
 use qubit_value::ValueMissingReason;
+#[cfg(feature = "time")]
+use time::Date;
+#[cfg(feature = "time")]
+use time::Month;
+use time::PrimitiveDateTime;
+#[cfg(feature = "time")]
+use time::Time;
+#[cfg(feature = "time")]
+use time::UtcDateTime;
 
 /// Classifies conversion failures without conflating them with missing values.
 trait ConversionResultAssertions {
@@ -176,32 +177,32 @@ fn test_value_to_with_applies_common_conversion_policy() {
         "fallback"
     );
 }
-#[cfg(feature = "chrono")]
+#[cfg(feature = "time")]
 #[test]
 fn test_value_datetime_to_string() {
     // Test Date to string conversion
-    let date = NaiveDate::from_ymd_opt(2024, 1, 15).unwrap();
+    let date = Date::from_calendar_date(2024, Month::try_from(1).unwrap(), 15).unwrap();
     let value = Value::Date(date);
     let str_repr = value.to::<String>().unwrap();
     assert_eq!(str_repr, "2024-01-15");
 
     // Test Time to string conversion
-    let time = NaiveTime::from_hms_opt(14, 30, 45).unwrap();
+    let time = Time::from_hms(14, 30, 45).unwrap();
     let value = Value::Time(time);
     let str_repr = value.to::<String>().unwrap();
     assert_eq!(str_repr, "14:30:45");
 
     // Test DateTime to string conversion
-    let datetime = NaiveDate::from_ymd_opt(2024, 1, 15)
-        .unwrap()
-        .and_hms_opt(14, 30, 45)
-        .unwrap();
+    let datetime = PrimitiveDateTime::new(
+        Date::from_calendar_date(2024, Month::try_from(1).unwrap(), 15).unwrap(),
+        Time::from_hms(14, 30, 45).unwrap(),
+    );
     let value = Value::DateTime(datetime);
     let str_repr = value.to::<String>().unwrap();
     assert_eq!(str_repr, "2024-01-15T14:30:45");
 
     // Test Instant to string conversion
-    let instant = DateTime::<Utc>::from_timestamp(1_700_000_000, 0).expect("fixed test instant must be valid");
+    let instant = UtcDateTime::from_unix_timestamp(1_700_000_000).expect("fixed test instant must be valid");
     let value = Value::Instant(instant);
     let str_repr = value.to::<String>().unwrap();
     assert!(str_repr.contains('T')); // RFC3339 format contains 'T'
@@ -331,10 +332,10 @@ fn test_value_as_int32_all_branches() {
         let value = Value::BigDecimal(BigDecimal::from(123));
         assert_eq!(value.to::<i32>().unwrap(), 123);
     }
-    #[cfg(feature = "chrono")]
+    #[cfg(feature = "time")]
     {
         // Test unsupported time types
-        let value = Value::Date(NaiveDate::from_ymd_opt(2024, 1, 1).unwrap());
+        let value = Value::Date(Date::from_calendar_date(2024, Month::try_from(1).unwrap(), 1).unwrap());
         assert!(matches!(
             value.to::<i32>(),
             Err(ValueError::Conversion(error)) if error.kind() == DataConversionErrorKind::Unsupported
@@ -426,10 +427,10 @@ fn test_value_as_float64_all_branches() {
     let value = Value::UInt128(456);
     assert_eq!(value.to::<f64>().unwrap(), 456.0);
 
-    #[cfg(feature = "chrono")]
+    #[cfg(feature = "time")]
     {
         // Test unsupported time types
-        let value = Value::Date(NaiveDate::from_ymd_opt(2024, 1, 1).unwrap());
+        let value = Value::Date(Date::from_calendar_date(2024, Month::try_from(1).unwrap(), 1).unwrap());
         assert!(matches!(
             value.to::<f64>(),
             Err(ValueError::Conversion(error)) if error.kind() == DataConversionErrorKind::Unsupported
@@ -824,27 +825,24 @@ fn test_as_bool_all_unsupported_types() {
         Err(ValueError::Conversion(error)) if error.kind() == DataConversionErrorKind::Unsupported
     ));
 
-    #[cfg(feature = "chrono")]
+    #[cfg(feature = "time")]
     {
         // Date type
         assert!(matches!(
-            Value::Date(NaiveDate::from_ymd_opt(2024, 1, 1).unwrap()).to::<bool>(),
+            Value::Date(Date::from_calendar_date(2024, Month::try_from(1).unwrap(), 1).unwrap()).to::<bool>(),
             Err(ValueError::Conversion(error)) if error.kind() == DataConversionErrorKind::Unsupported
         ));
 
         // Time type
         assert!(matches!(
-            Value::Time(NaiveTime::from_hms_opt(12, 0, 0).unwrap()).to::<bool>(),
+            Value::Time(Time::from_hms(12, 0, 0).unwrap()).to::<bool>(),
             Err(ValueError::Conversion(error)) if error.kind() == DataConversionErrorKind::Unsupported
         ));
 
         // DateTime type
         assert!(matches!(
             Value::DateTime(
-                NaiveDate::from_ymd_opt(2024, 1, 1)
-                    .unwrap()
-                    .and_hms_opt(12, 0, 0)
-                    .unwrap()
+                PrimitiveDateTime::new(Date::from_calendar_date(2024, Month::try_from(1).unwrap(), 1).unwrap(), Time::from_hms(12, 0, 0).unwrap())
             )
             .to::<bool>(),
             Err(ValueError::Conversion(error)) if error.kind() == DataConversionErrorKind::Unsupported
@@ -853,7 +851,7 @@ fn test_as_bool_all_unsupported_types() {
         // Instant type
         assert!(matches!(
             Value::Instant(
-                DateTime::<Utc>::from_timestamp(1_700_000_000, 0)
+                UtcDateTime::from_unix_timestamp(1_700_000_000)
                     .expect("fixed test instant must be valid"),
             )
             .to::<bool>(),
@@ -1440,10 +1438,10 @@ fn test_as_int32_bigdecimal_out_of_range() {
     let result = value.to::<i32>();
     assert!(result.is_conversion_error());
 }
-#[cfg(feature = "chrono")]
+#[cfg(feature = "time")]
 #[test]
 fn test_as_int32_non_numeric_type_conversion_failed() {
-    let date = NaiveDate::from_ymd_opt(2025, 1, 1).unwrap();
+    let date = Date::from_calendar_date(2025, Month::try_from(1).unwrap(), 1).unwrap();
     let value = Value::Date(date);
 
     // Date type cannot convert to i32
@@ -1461,18 +1459,21 @@ fn test_as_int32_non_numeric_type_conversion_failed() {
     }
 
     // Test other non-numeric types
-    let time = NaiveTime::from_hms_opt(12, 30, 45).unwrap();
+    let time = Time::from_hms(12, 30, 45).unwrap();
     let value = Value::Time(time);
     assert!(value.to::<i32>().is_conversion_error());
 
-    let datetime = DateTime::from_timestamp(1_000_000_000, 0).unwrap().naive_utc();
+    let datetime = PrimitiveDateTime::new(
+        UtcDateTime::from_unix_timestamp(1_000_000_000).unwrap().date(),
+        UtcDateTime::from_unix_timestamp(1_000_000_000).unwrap().time(),
+    );
     let value = Value::DateTime(datetime);
     assert!(value.to::<i32>().is_conversion_error());
 }
-#[cfg(feature = "chrono")]
+#[cfg(feature = "time")]
 #[test]
 fn test_as_int64_non_numeric_type_conversion_failed() {
-    let time = NaiveTime::from_hms_opt(12, 30, 45).unwrap();
+    let time = Time::from_hms(12, 30, 45).unwrap();
     let value = Value::Time(time);
 
     // Time type cannot convert to i64
@@ -1489,7 +1490,7 @@ fn test_as_int64_non_numeric_type_conversion_failed() {
     }
 
     // Test Date type
-    let date = NaiveDate::from_ymd_opt(2025, 1, 1).unwrap();
+    let date = Date::from_calendar_date(2025, Month::try_from(1).unwrap(), 1).unwrap();
     let value = Value::Date(date);
     assert!(value.to::<i64>().is_conversion_error());
 }
@@ -1521,11 +1522,14 @@ fn test_as_int64_big_types_edge_cases() {
         assert_eq!(result.unwrap(), 123);
     }
 }
-#[cfg(feature = "chrono")]
+#[cfg(feature = "time")]
 #[test]
 fn test_as_float64_non_numeric_type_conversion_failed() {
     // DateTime type cannot convert to f64
-    let datetime = DateTime::from_timestamp(1_000_000_000, 0).unwrap().naive_utc();
+    let datetime = PrimitiveDateTime::new(
+        UtcDateTime::from_unix_timestamp(1_000_000_000).unwrap().date(),
+        UtcDateTime::from_unix_timestamp(1_000_000_000).unwrap().time(),
+    );
     let value = Value::DateTime(datetime);
 
     let result = value.to::<f64>();
@@ -1541,17 +1545,17 @@ fn test_as_float64_non_numeric_type_conversion_failed() {
     }
 
     // Instant type also cannot convert
-    let instant = DateTime::<Utc>::from_timestamp(1_700_000_000, 0).expect("fixed test instant must be valid");
+    let instant = UtcDateTime::from_unix_timestamp(1_700_000_000).expect("fixed test instant must be valid");
     let value = Value::Instant(instant);
     assert!(value.to::<f64>().is_conversion_error());
 
     // Date type
-    let date = NaiveDate::from_ymd_opt(2025, 1, 1).unwrap();
+    let date = Date::from_calendar_date(2025, Month::try_from(1).unwrap(), 1).unwrap();
     let value = Value::Date(date);
     assert!(value.to::<f64>().is_conversion_error());
 
     // Time type
-    let time = NaiveTime::from_hms_opt(12, 30, 45).unwrap();
+    let time = Time::from_hms(12, 30, 45).unwrap();
     let value = Value::Time(time);
     assert!(value.to::<f64>().is_conversion_error());
 }
@@ -2076,9 +2080,9 @@ fn test_narrow_signed_integer_converters_reject_invalid_values() {
         );
     }
 
-    #[cfg(feature = "chrono")]
+    #[cfg(feature = "time")]
     {
-        let date = NaiveDate::from_ymd_opt(2024, 1, 1).unwrap();
+        let date = Date::from_calendar_date(2024, Month::try_from(1).unwrap(), 1).unwrap();
         assert!(matches!(
             Value::Date(date).to::<i128>(),
             Err(ValueError::Conversion(error)) if error.kind() == DataConversionErrorKind::Unsupported

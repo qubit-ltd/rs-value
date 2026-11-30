@@ -96,8 +96,8 @@ assert_eq!((first, second), (8080, 8081));
 <!-- minimal-dependencies: quick-start -->
 ```toml
 [dependencies]
-qubit-value = { version = "0.13", default-features = false, features = ["converter"] }
-qubit-datatype = { version = "0.15", default-features = false }
+qubit-value = { version = "0.14", default-features = false, features = ["converter"] }
+qubit-datatype = { version = "0.16", default-features = false }
 ```
 
 快速开始使用了 `Value::to`，因此这里启用 `converter`。默认 feature 集为空，请只启用实际
@@ -106,7 +106,7 @@ qubit-datatype = { version = "0.15", default-features = false }
 | Feature | 额外的 `DataType` 或能力 |
 | --- | --- |
 | `converter` | `Value::to` 等跨类型转换 API |
-| `chrono` | `Date`、`Time`、`DateTime` 和 `Instant` |
+| `time` | `Date`、`Time`、`DateTime` 和 `Instant` |
 | `big-integer` | 由 `num_bigint::BigInt` 支持的 `BigInteger` |
 | `big-decimal` | 由 `bigdecimal::BigDecimal` 支持的 `BigDecimal` |
 | `big-number` | 同时启用两个大数 feature 的兼容别名 |
@@ -114,7 +114,7 @@ qubit-datatype = { version = "0.15", default-features = false }
 | `json` | 由 `serde_json::Value` 支持的 `Json`，以及有界版本化 JSON Wire 编解码 |
 | `natural-json` | `converter` + `json` 的便捷组合；两者同时启用时也提供自然 JSON 投影 |
 | `redact` | 通过 `qubit-redact` 提供按策略脱敏的视图 |
-| `all` | `converter`、`chrono`、`big-number`、`url`、`json`、`natural-json` 和 `redact` |
+| `all` | `converter`、`time`、`big-number`、`url`、`json`、`natural-json` 和 `redact` |
 
 ## 提供的能力
 

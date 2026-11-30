@@ -107,8 +107,8 @@ Add the core crate and its type vocabulary to `Cargo.toml`:
 <!-- minimal-dependencies: quick-start -->
 ```toml
 [dependencies]
-qubit-value = { version = "0.13", default-features = false, features = ["converter"] }
-qubit-datatype = { version = "0.15", default-features = false }
+qubit-value = { version = "0.14", default-features = false, features = ["converter"] }
+qubit-datatype = { version = "0.16", default-features = false }
 ```
 
 The quick-start example uses `Value::to`, so it enables `converter`. The
@@ -117,7 +117,7 @@ default feature set is empty; enable only the families you use:
 | Feature | Additional `DataType` or capability |
 | --- | --- |
 | `converter` | Cross-type conversion APIs such as `Value::to` |
-| `chrono` | `Date`, `Time`, `DateTime`, and `Instant` |
+| `time` | `Date`, `Time`, `DateTime`, and `Instant` |
 | `big-integer` | `BigInteger` backed by `num_bigint::BigInt` |
 | `big-decimal` | `BigDecimal` backed by `bigdecimal::BigDecimal` |
 | `big-number` | Compatibility alias for both big-number features |
@@ -125,7 +125,7 @@ default feature set is empty; enable only the families you use:
 | `json` | `Json` backed by `serde_json::Value` and bounded versioned JSON Wire encoding/decoding |
 | `natural-json` | Convenience alias for `converter` + `json`; their combination also enables Natural JSON |
 | `redact` | Policy-aware redacted views through `qubit-redact` |
-| `all` | `converter`, `chrono`, `big-number`, `url`, `json`, `natural-json`, and `redact` |
+| `all` | `converter`, `time`, `big-number`, `url`, `json`, `natural-json`, and `redact` |
 
 ## What it provides
 

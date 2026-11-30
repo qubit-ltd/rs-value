@@ -108,9 +108,27 @@ macro_rules! prepare_payload {
         $budget.display(&number, $depth, true)?;
         Ok(PreparedScalar::Number(number))
     }};
+    (Time, json_string, $value:expr, $view:expr, $from:expr, $budget:expr, $depth:expr) => {{
+        let text = crate::wire::format_wire_time($value);
+        $budget.admit_output_string(text.len(), $depth)?;
+        Ok(PreparedScalar::Formatted(text))
+    }};
+    (DateTime, json_string, $value:expr, $view:expr, $from:expr, $budget:expr, $depth:expr) => {{
+        let text = crate::wire::format_wire_datetime($value).replacen('T', " ", 1);
+        $budget.admit_output_string(text.len(), $depth)?;
+        Ok(PreparedScalar::Formatted(text))
+    }};
+    (Instant, json_string, $value:expr, $view:expr, $from:expr, $budget:expr, $depth:expr) => {{
+        let text = crate::wire::format_wire_instant($value)
+            .replacen('T', " ", 1)
+            .replace('Z', " UTC");
+        $budget.admit_output_string(text.len(), $depth)?;
+        Ok(PreparedScalar::Formatted(text))
+    }};
     ($variant:ident, json_string, $value:expr, $view:expr, $from:expr, $budget:expr, $depth:expr) => {
         $budget.format(&$value, $depth).map(PreparedScalar::Formatted)
     };
+
     ($variant:ident, json_duration, $value:expr, $view:expr, $from:expr, $budget:expr, $depth:expr) => {{
         let text = DataConverter::from($value)
             .to_in::<String>(&mut $budget.conversion)

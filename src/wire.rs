@@ -10,21 +10,21 @@
 
 #[cfg(feature = "url")]
 use ::url::Url;
-#[cfg(any(feature = "chrono", feature = "url"))]
+#[cfg(any(feature = "time", feature = "url"))]
 use serde::Deserialize;
-#[cfg(any(feature = "chrono", feature = "url"))]
+#[cfg(any(feature = "time", feature = "url"))]
 use serde::Deserializer;
-#[cfg(feature = "chrono")]
+#[cfg(feature = "time")]
 use serde::Serializer;
-#[cfg(any(feature = "chrono", feature = "url"))]
+#[cfg(any(feature = "time", feature = "url"))]
 use serde::de::Error as _;
 
 #[cfg(feature = "big-decimal")]
 use self::internal::BigDecimalPayload;
 use self::internal::DurationPayload;
-#[cfg(any(feature = "chrono", feature = "url"))]
+#[cfg(any(feature = "time", feature = "url"))]
 use self::internal::ValidatedSequenceVisitor;
-#[cfg(feature = "chrono")]
+#[cfg(feature = "time")]
 use crate::ValueWireEncodeError;
 
 /// Validates the UTC year accepted by the V1 instant representation.
@@ -41,7 +41,7 @@ use crate::ValueWireEncodeError;
 ///
 /// Returns [`crate::ValueWireEncodeError::InstantYearOutOfRange`] when `year`
 /// is outside `0..=9999`.
-#[cfg(feature = "chrono")]
+#[cfg(feature = "time")]
 #[inline]
 pub(crate) fn validate_instant_year(year: i32) -> Result<(), ValueWireEncodeError> {
     if (0..=9999).contains(&year) {
@@ -122,7 +122,7 @@ pub(crate) const fn is_valid_big_decimal_scale(scale: i64) -> bool {
 /// # Errors
 ///
 /// Returns `S::Error` when the serializer rejects the canonical string.
-#[cfg(feature = "chrono")]
+#[cfg(feature = "time")]
 fn serialize_canonical<S, T, F>(value: &T, serializer: S, format: F) -> Result<S::Ok, S::Error>
 where
     S: Serializer,
@@ -153,7 +153,7 @@ where
 /// # Errors
 ///
 /// Returns `D::Error` for deserialization, parsing, or non-canonical text.
-#[cfg(any(feature = "chrono", feature = "url"))]
+#[cfg(any(feature = "time", feature = "url"))]
 fn deserialize_canonical<'de, D, T, P, F>(deserializer: D, parse: P, format: F) -> Result<T, D::Error>
 where
     D: Deserializer<'de>,
@@ -189,7 +189,7 @@ where
 /// # Errors
 ///
 /// Returns `S::Error` when sequence serialization fails.
-#[cfg(feature = "chrono")]
+#[cfg(feature = "time")]
 #[inline]
 fn serialize_canonical_vec<S, T, F>(values: &[T], serializer: S, format: F) -> Result<S::Ok, S::Error>
 where
@@ -221,7 +221,7 @@ where
 /// # Errors
 ///
 /// Returns `D::Error` for deserialization, parsing, or non-canonical text.
-#[cfg(any(feature = "chrono", feature = "url"))]
+#[cfg(any(feature = "time", feature = "url"))]
 fn deserialize_canonical_vec<'de, D, T, P, F>(deserializer: D, parse: P, format: F) -> Result<Vec<T>, D::Error>
 where
     D: Deserializer<'de>,
@@ -238,18 +238,18 @@ where
     .deserialize(deserializer)
 }
 
-/// Defines canonical scalar and vector wire adapters for one chrono type.
-#[cfg(feature = "chrono")]
-macro_rules! define_chrono_wire {
+/// Defines canonical scalar and vector wire adapters for one time type.
+#[cfg(feature = "time")]
+macro_rules! define_time_wire {
     ($scalar:ident, $vector:ident, [$($import:path),+], $type:ty, $parse:expr, $format:expr $(, $validation_error:path => $validate:expr)?) => {
-        /// Canonical scalar wire adapter generated for one chrono type.
+        /// Canonical scalar wire adapter generated for one time type.
         pub(crate) mod $scalar {
             $(use $import;)+
             use serde::Deserializer;
             use serde::Serializer;
             $(use $validation_error as _;)?
 
-            /// Serializes the chrono value through the crate-owned V1 format.
+            /// Serializes the time value through the crate-owned V1 format.
             ///
             /// # Type Parameters
             ///
@@ -257,7 +257,7 @@ macro_rules! define_chrono_wire {
             ///
             /// # Parameters
             ///
-            /// * `value` - Chrono value to serialize.
+            /// * `value` - time value to serialize.
             /// * `serializer` - Destination serializer.
             ///
             /// # Returns
@@ -280,7 +280,7 @@ macro_rules! define_chrono_wire {
                 super::serialize_canonical(value, serializer, $format)
             }
 
-            /// Deserializes the chrono value only from its canonical V1 format.
+            /// Deserializes the time value only from its canonical V1 format.
             ///
             /// # Type Parameters
             ///
@@ -292,7 +292,7 @@ macro_rules! define_chrono_wire {
             ///
             /// # Returns
             ///
-            /// The decoded chrono value.
+            /// The decoded time value.
             ///
             /// # Errors
             ///
@@ -306,14 +306,14 @@ macro_rules! define_chrono_wire {
             }
         }
 
-        /// Canonical collection wire adapter generated for one chrono type.
+        /// Canonical collection wire adapter generated for one time type.
         pub(crate) mod $vector {
             $(use $import;)+
             use serde::Deserializer;
             use serde::Serializer;
             $(use $validation_error as _;)?
 
-            /// Serializes chrono values through the crate-owned V1 format.
+            /// Serializes time values through the crate-owned V1 format.
             ///
             /// # Type Parameters
             ///
@@ -321,7 +321,7 @@ macro_rules! define_chrono_wire {
             ///
             /// # Parameters
             ///
-            /// * `values` - Chrono values to serialize in order.
+            /// * `values` - time values to serialize in order.
             /// * `serializer` - Destination serializer.
             ///
             /// # Returns
@@ -345,7 +345,7 @@ macro_rules! define_chrono_wire {
                 super::serialize_canonical_vec(values, serializer, $format)
             }
 
-            /// Deserializes chrono values only from their canonical V1 format.
+            /// Deserializes time values only from their canonical V1 format.
             ///
             /// # Type Parameters
             ///
@@ -357,7 +357,7 @@ macro_rules! define_chrono_wire {
             ///
             /// # Returns
             ///
-            /// Decoded chrono values in source order.
+            /// Decoded time values in source order.
             ///
             /// # Errors
             ///
@@ -373,47 +373,113 @@ macro_rules! define_chrono_wire {
     };
 }
 
-#[cfg(feature = "chrono")]
-define_chrono_wire!(
+#[cfg(feature = "time")]
+define_time_wire!(
     date,
     date_vec,
-    [chrono::NaiveDate],
-    NaiveDate,
-    |input| NaiveDate::parse_from_str(input, "%F").map_err(|error| error.to_string()),
-    |value: &NaiveDate| value.format("%F").to_string()
+    [time::Date],
+    Date,
+    |input| Date::parse(input, &::time::macros::format_description!("[year]-[month]-[day]"))
+        .map_err(|error| error.to_string()),
+    |value: &Date| value
+        .format(&::time::macros::format_description!("[year]-[month]-[day]"))
+        .unwrap()
 );
 
-#[cfg(feature = "chrono")]
-define_chrono_wire!(
+#[cfg(feature = "time")]
+define_time_wire!(
     time,
     time_vec,
-    [chrono::NaiveTime],
-    NaiveTime,
-    |input| NaiveTime::parse_from_str(input, "%H:%M:%S%.f").map_err(|error| error.to_string()),
-    |value: &NaiveTime| value.format("%H:%M:%S%.f").to_string()
+    [time::Time],
+    Time,
+    |input| Time::parse(
+        input,
+        &::time::macros::format_description!("[hour padding:zero]:[minute]:[second][optional [.[subsecond]]]")
+    )
+    .map_err(|error| error.to_string()),
+    |value: &Time| super::format_wire_time(value)
 );
 
-#[cfg(feature = "chrono")]
-define_chrono_wire!(
+#[cfg(feature = "time")]
+define_time_wire!(
     datetime,
     datetime_vec,
-    [chrono::NaiveDateTime],
-    NaiveDateTime,
-    |input| NaiveDateTime::parse_from_str(input, "%Y-%m-%dT%H:%M:%S%.f").map_err(|error| error.to_string()),
-    |value: &NaiveDateTime| value.format("%Y-%m-%dT%H:%M:%S%.f").to_string()
+    [time::PrimitiveDateTime],
+    PrimitiveDateTime,
+    |input| PrimitiveDateTime::parse(
+        input,
+        &::time::macros::format_description!(
+            "[year]-[month]-[day]T[hour padding:zero]:[minute]:[second][optional [.[subsecond]]]"
+        )
+    )
+    .map_err(|error| error.to_string()),
+    |value: &PrimitiveDateTime| super::format_wire_datetime(value)
 );
 
-#[cfg(feature = "chrono")]
-define_chrono_wire!(
+/// Formats a time payload using the Wire V1 canonical representation.
+///
+/// # Parameters
+///
+/// * `value` - Time value to format.
+#[cfg(feature = "time")]
+pub(crate) fn format_wire_time(value: &::time::Time) -> String {
+    if value.nanosecond() == 0 {
+        value
+            .format(&::time::macros::format_description!(
+                "[hour padding:zero]:[minute]:[second]"
+            ))
+            .unwrap()
+    } else {
+        value
+            .format(&::time::macros::format_description!(
+                "[hour padding:zero]:[minute]:[second].[subsecond]"
+            ))
+            .unwrap()
+    }
+}
+
+/// Formats a local date-time payload using the Wire V1 canonical
+/// representation.
+///
+/// # Parameters
+///
+/// * `value` - Local date-time value to format.
+#[cfg(feature = "time")]
+pub(crate) fn format_wire_datetime(value: &::time::PrimitiveDateTime) -> String {
+    if value.nanosecond() == 0 {
+        value
+            .format(&::time::macros::format_description!(
+                "[year]-[month]-[day]T[hour padding:zero]:[minute]:[second]"
+            ))
+            .unwrap()
+    } else {
+        value
+            .format(&::time::macros::format_description!(
+                "[year]-[month]-[day]T[hour padding:zero]:[minute]:[second].[subsecond]"
+            ))
+            .unwrap()
+    }
+}
+
+/// Formats a UTC instant payload as RFC 3339 text for Wire V1.
+///
+/// # Parameters
+///
+/// * `value` - UTC instant value to format.
+#[cfg(feature = "time")]
+pub(crate) fn format_wire_instant(value: &::time::UtcDateTime) -> String {
+    value.format(&::time::format_description::well_known::Rfc3339).unwrap()
+}
+
+#[cfg(feature = "time")]
+define_time_wire!(
     instant,
     instant_vec,
-    [chrono::DateTime, chrono::Datelike, chrono::SecondsFormat, chrono::Utc],
-    DateTime<Utc>,
-    |input| DateTime::parse_from_rfc3339(input)
-        .map(|value| value.with_timezone(&Utc))
-        .map_err(|error| error.to_string()),
-    |value: &DateTime<Utc>| value.to_rfc3339_opts(SecondsFormat::AutoSi, true),
-    serde::ser::Error => |value: &DateTime<Utc>| {
+    [time::UtcDateTime, time::format_description::well_known::Rfc3339],
+    UtcDateTime,
+    |input| UtcDateTime::parse(input, &Rfc3339).map_err(|error| error.to_string()),
+    |value: &UtcDateTime| super::format_wire_instant(value),
+    serde::ser::Error => |value: &UtcDateTime| {
         crate::wire::validate_instant_year(value.year())
     }
 );
@@ -957,7 +1023,7 @@ pub(crate) mod duration_vec {
 
 #[cfg(test)]
 mod contract_boundary_tests {
-    #[cfg(feature = "chrono")]
+    #[cfg(feature = "time")]
     #[test]
     fn test_instant_year_accepts_only_the_four_digit_wire_range() {
         assert!(super::validate_instant_year(0).is_ok());

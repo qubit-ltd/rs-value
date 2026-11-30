@@ -1,6 +1,6 @@
 [package]
 name = "qubit-value"
-version = "0.13.4"
+version = "0.14.0"
 edition = "2024"
 rust-version = "1.94"
 autotests = false
@@ -86,7 +86,7 @@ required-features = ["big-decimal", "json"]
 
 [features]
 default = []
-chrono = ["dep:chrono", "qubit-datatype/chrono"]
+time = ["dep:time", "qubit-datatype/time"]
 big-integer = [
     "dep:num-bigint",
     "qubit-datatype/big-integer",
@@ -112,7 +112,7 @@ converter = ["qubit-datatype/converter"]
 redact = ["dep:qubit-redact"]
 all = [
     "converter",
-    "chrono",
+    "time",
     "big-number",
     "url",
     "json",
@@ -124,19 +124,19 @@ all = [
 serde = { version = "^1.0", features = ["derive"] }
 thiserror = "^2.0"
 serde_json = { version = "^1.0", features = ["float_roundtrip"], optional = true }
-chrono = { version = "^0.4", default-features = false, features = ["std", "serde"], optional = true }
+time = { version = "^0.3", default-features = false, features = ["std", "serde", "formatting", "parsing", "macros"], optional = true }
 url = { version = "^2.5", features = ["serde"], optional = true }
 num-bigint = { version = "^0.4", optional = true }
 bigdecimal = { version = "^0.4", optional = true }
 
 qubit-budget = { version = "^0.10", features = ["json"], optional = true }
 qubit-json = { version = "^0.12", optional = true }
-qubit-datatype = { version = "^0.15", default-features = false }
+qubit-datatype = { version = "^0.16", default-features = false, path = "../rs-datatype" }
 qubit-redact = { version = "^0.10", default-features = false, optional = true }
 
 [dev-dependencies]
 criterion = { version = "^0.8", default-features = false }
-chrono = { version = "^0.4", default-features = false, features = ["std"] }
+time = { version = "^0.3", default-features = false, features = ["std", "serde", "formatting", "parsing", "macros"] }
 ron = "^0.12"
 serde_json = "^1.0"
 toml = { version = "^1.2", default-features = false, features = ["parse", "serde", "std"] }

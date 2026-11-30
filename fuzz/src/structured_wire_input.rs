@@ -12,11 +12,6 @@ use std::collections::HashMap;
 use std::time::Duration;
 
 use bigdecimal::BigDecimal;
-use chrono::Days;
-use chrono::NaiveDate;
-use chrono::NaiveTime;
-use chrono::TimeZone;
-use chrono::Utc;
 use num_bigint::BigInt;
 use qubit_value::MultiValues;
 use qubit_value::Value;
@@ -25,6 +20,10 @@ use qubit_value::ValueWireV1;
 use serde_json::Map as JsonMap;
 use serde_json::Value as JsonValue;
 use serde_json::json;
+use time::Date;
+use time::Month;
+use time::PrimitiveDateTime;
+use time::Time;
 use url::Url;
 
 const TAG_COUNT: u8 = 52;
@@ -246,21 +245,21 @@ fn text(data: &[u8]) -> String {
 /// Maps a seed to a date inside a fixed one-year fuzzing window.
 #[must_use]
 #[inline]
-fn date(seed: u64) -> NaiveDate {
-    NaiveDate::from_ymd_opt(2026, 1, 1)
+fn date(seed: u64) -> Date {
+    Date::from_calendar_date(2026, Month::try_from(1).unwrap(), 1)
         .expect("fixed fuzz date must be valid")
-        .checked_add_days(Days::new(seed % 365))
+        .checked_add(time::Duration::days((seed % 365) as i64))
         .expect("fuzz date offset must remain in range")
 }
 
 /// Maps a seed to a valid time-of-day value.
 #[must_use]
 #[inline]
-fn time(seed: u64) -> NaiveTime {
-    NaiveTime::from_hms_nano_opt(
-        (seed % 24) as u32,
-        ((seed / 24) % 60) as u32,
-        ((seed / (24 * 60)) % 60) as u32,
+fn time(seed: u64) -> Time {
+    Time::from_hms_nano(
+        (seed % 24) as u8,
+        ((seed / 24) % 60) as u8,
+        ((seed / (24 * 60)) % 60) as u8,
         (seed % 1_000_000_000) as u32,
     )
     .expect("fuzz time components must be valid")
@@ -308,14 +307,14 @@ pub fn container_from_bytes(data: &[u8]) -> ValueContainer {
     let unsigned_number128 = u128::from_le_bytes(padded_bytes(data));
     let text = text(data);
     let date = match bounded.get(8).copied().unwrap_or_default() % 4 {
-        0 => NaiveDate::from_ymd_opt(2024, 2, 29).expect("leap day is valid"),
-        1 => NaiveDate::from_ymd_opt(0, 1, 1).expect("year zero is valid"),
-        2 => NaiveDate::from_ymd_opt(9999, 12, 31).expect("upper year is valid"),
+        0 => Date::from_calendar_date(2024, Month::try_from(2).unwrap(), 29).expect("leap day is valid"),
+        1 => Date::from_calendar_date(0, Month::try_from(1).unwrap(), 1).expect("year zero is valid"),
+        2 => Date::from_calendar_date(9999, Month::try_from(12).unwrap(), 31).expect("upper year is valid"),
         _ => date(seed),
     };
     let time = time(seed);
-    let date_time = date.and_time(time);
-    let instant = Utc.from_utc_datetime(&date_time);
+    let date_time = PrimitiveDateTime::new(date, time);
+    let instant = date_time.assume_utc().into();
     let duration = Duration::new(seed % 1_000_000, (seed % 1_000_000_000) as u32);
     let big_integer = BigInt::from(i128::from_le_bytes(padded_bytes(data)));
     let scale = match cursor.byte() % 5 {

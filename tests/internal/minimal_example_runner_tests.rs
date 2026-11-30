@@ -32,7 +32,7 @@ const PROFILES: &[Profile] = &[
     Profile {
         id: "quick-start",
         examples: [("README.md", "quick-start"), ("README.zh_CN.md", "quick-start")],
-        dependencies: &["qubit-value|0.13|converter|false", "qubit-datatype|0.15||false"],
+        dependencies: &["qubit-value|0.14|converter|false", "qubit-datatype|0.16||false"],
     },
     Profile {
         id: "conversion",
@@ -41,8 +41,8 @@ const PROFILES: &[Profile] = &[
             ("doc/user_guide.zh_CN.md", "conversion"),
         ],
         dependencies: &[
-            "qubit-value|0.13|converter|false",
-            "qubit-datatype|0.15|converter|false",
+            "qubit-value|0.14|converter|false",
+            "qubit-datatype|0.16|converter|false",
         ],
     },
     Profile {
@@ -51,7 +51,7 @@ const PROFILES: &[Profile] = &[
             ("doc/user_guide.md", "natural-json"),
             ("doc/user_guide.zh_CN.md", "natural-json"),
         ],
-        dependencies: &["qubit-value|0.13|natural-json|false", "qubit-datatype|0.15||false"],
+        dependencies: &["qubit-value|0.14|natural-json|false", "qubit-datatype|0.16||false"],
     },
     Profile {
         id: "redacted-output",
@@ -59,7 +59,7 @@ const PROFILES: &[Profile] = &[
             ("doc/user_guide.md", "redacted-output"),
             ("doc/user_guide.zh_CN.md", "redacted-output"),
         ],
-        dependencies: &["qubit-value|0.13|redact|false", "qubit-redact|0.10||false"],
+        dependencies: &["qubit-value|0.14|redact|false", "qubit-redact|0.10||false"],
     },
 ];
 
@@ -330,7 +330,7 @@ fn consumer_manifest(root: &Path, profile: &str, declarations: &str) -> Result<S
 /// Confirms isolated consumers cannot use undeclared crates or disabled feature
 /// APIs.
 fn check_negative_examples(root: &Path, temp_root: &Path) -> Result<(), String> {
-    const QUICK_START: &str = "[dependencies]\nqubit-value = { version = \"0.13\", default-features = false, features = [\"converter\"] }\nqubit-datatype = { version = \"0.15\", default-features = false }";
+    const QUICK_START: &str = "[dependencies]\nqubit-value = { version = \"0.14\", default-features = false, features = [\"converter\"] }\nqubit-datatype = { version = \"0.16\", default-features = false }";
     for (id, source, expected) in [
         (
             "undeclared-crate",
@@ -397,7 +397,7 @@ mod tests {
     #[test]
     fn test_consumer_manifest_registry_dependencies() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-        let declarations = "[dependencies]\nqubit-value = { version = \"0.13\", default-features = false, features = [\"redact\"] }\nqubit-redact = { version = \"0.10\", default-features = false }";
+        let declarations = "[dependencies]\nqubit-value = { version = \"0.14\", default-features = false, features = [\"redact\"] }\nqubit-redact = { version = \"0.10\", default-features = false }";
         let manifest = super::consumer_manifest(root, "redacted-output", declarations).unwrap();
         let parsed = manifest.parse::<toml::Table>().unwrap();
         assert!(
@@ -418,13 +418,13 @@ mod tests {
     #[test]
     fn test_consumer_manifest_candidate_path() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-        let declarations = "[dependencies]\nqubit-value = { version = \"0.13\", default-features = false, features = [\"converter\"] }\nqubit-datatype = { version = \"0.15\", default-features = false }";
+        let declarations = "[dependencies]\nqubit-value = { version = \"0.14\", default-features = false, features = [\"converter\"] }\nqubit-datatype = { version = \"0.16\", default-features = false }";
         let manifest = super::consumer_manifest(root, "quick-start", declarations).unwrap();
         let parsed = manifest.parse::<toml::Table>().unwrap();
         let dependencies = parsed["dependencies"].as_table().unwrap();
         let value = dependencies["qubit-value"].as_table().unwrap();
         assert_eq!(value["path"].as_str(), Some(root.to_str().unwrap()));
-        assert_eq!(value["version"].as_str(), Some("0.13"));
+        assert_eq!(value["version"].as_str(), Some("0.14"));
         assert_eq!(value["default-features"].as_bool(), Some(false));
         assert_eq!(value["features"].as_array().unwrap()[0].as_str(), Some("converter"));
         assert!(!parsed.contains_key("patch"));
@@ -529,7 +529,7 @@ mod tests {
         let profile = super::Profile {
             id: "quick-start",
             examples: [("README.md", "quick-start"), ("README.zh_CN.md", "quick-start")],
-            dependencies: &["qubit-value|0.13|converter|false", "qubit-datatype|0.15||false"],
+            dependencies: &["qubit-value|0.14|converter|false", "qubit-datatype|0.16||false"],
         };
         let result = super::profile_declarations(std::path::Path::new(env!("CARGO_MANIFEST_DIR")), &profile);
         assert!(result.is_ok(), "{result:?}");

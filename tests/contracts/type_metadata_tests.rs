@@ -16,16 +16,6 @@ use std::time::Duration;
 #[cfg(feature = "all")]
 use bigdecimal::BigDecimal;
 #[cfg(feature = "all")]
-use chrono::DateTime;
-#[cfg(feature = "all")]
-use chrono::NaiveDate;
-#[cfg(feature = "all")]
-use chrono::NaiveDateTime;
-#[cfg(feature = "all")]
-use chrono::NaiveTime;
-#[cfg(feature = "all")]
-use chrono::Utc;
-#[cfg(feature = "all")]
 use num_bigint::BigInt;
 use qubit_datatype::DataType;
 use qubit_value::MultiValues;
@@ -34,6 +24,16 @@ use qubit_value::Value;
 use qubit_value::ValueContainer;
 #[cfg(feature = "all")]
 use serde_json::json;
+#[cfg(feature = "all")]
+use time::Date;
+#[cfg(feature = "all")]
+use time::Month;
+#[cfg(feature = "all")]
+use time::PrimitiveDateTime;
+#[cfg(feature = "all")]
+use time::Time;
+#[cfg(feature = "all")]
+use time::UtcDateTime;
 #[cfg(feature = "all")]
 use url::Url;
 
@@ -192,10 +192,10 @@ fn test_all_type_table_rows_construct_value_containers_from_owned_and_borrowed_i
         }};
     }
 
-    let date = NaiveDate::from_ymd_opt(2025, 1, 2).expect("valid date");
-    let time = NaiveTime::from_hms_opt(3, 4, 5).expect("valid time");
-    let datetime = NaiveDateTime::new(date, time);
-    let instant = DateTime::<Utc>::from_timestamp(1_735_776_000, 0).expect("valid instant");
+    let date = Date::from_calendar_date(2025, Month::try_from(1).unwrap(), 2).expect("valid date");
+    let time = Time::from_hms(3, 4, 5).expect("valid time");
+    let datetime = PrimitiveDateTime::new(date, time);
+    let instant = UtcDateTime::from_unix_timestamp(1_735_776_000).expect("valid instant");
 
     assert_constructors!(true, DataType::Bool);
     assert_constructors!('x', DataType::Char);
