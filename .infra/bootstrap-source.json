@@ -130,5 +130,9 @@
   "package_sha256": "6a9f778f3d265d290e6f525ced060eb83a58981e982ccdcf9c6e7d4de2041fac",
   "schema": 1,
   "source_repository": "https://github.com/qubit-ltd/rs-infra-tools.git",
+<<<<<<< HEAD
   "source_revision": "16f804ca241d8ca6de0942a8d25d79e188236dfb"
+=======
+  "source_revision": "62a62cf631bd7941813971ed317d4409517e3183"
+>>>>>>> f48b548 (fix(ci): pin coverage-verified tools revision)
 }

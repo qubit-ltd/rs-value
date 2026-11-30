@@ -1,4 +1,8 @@
 # relative git root<TAB>repository URL<TAB>default branch
 ../rs-datatype	https://github.com/qubit-ltd/rs-datatype	d536eca31db43939bde8ce0ec3503fcb5daa237f
+<<<<<<< HEAD
 ../../rust-infra/rs-infra-tools	https://github.com/qubit-ltd/rs-infra-tools.git	16f804ca241d8ca6de0942a8d25d79e188236dfb
+=======
+../../rust-infra/rs-infra-tools	https://github.com/qubit-ltd/rs-infra-tools.git	62a62cf631bd7941813971ed317d4409517e3183
+>>>>>>> f48b548 (fix(ci): pin coverage-verified tools revision)
 ../../rust-infra/rs-infra-ci	https://github.com/qubit-ltd/rs-infra-ci.git	1fd520152499ccdd7447970eee5751af9375e200
