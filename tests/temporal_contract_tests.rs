@@ -239,6 +239,22 @@ fn test_instant_wire_rejects_noncanonical_offsets_and_years() {
 
 #[cfg(feature = "json")]
 #[test]
+fn test_instant_wire_rejects_boundary_offset_overflow_without_panicking() {
+    for text in ["9999-12-31T23:59:59-23:59", "0000-01-01T00:00:00+23:59"] {
+        let scalar = format!(r#"{{"version":1,"value":{{"scalar":{{"instant":"{text}"}}}}}}"#);
+        let scalar_result = std::panic::catch_unwind(|| ValueWireV1::decode_json_slice(scalar.as_bytes()));
+        assert!(scalar_result.is_ok(), "scalar input panicked for {text}");
+        assert!(scalar_result.unwrap().is_err(), "accepted scalar input {text}");
+
+        let collection = format!(r#"{{"version":1,"value":{{"collection":{{"instant":["{text}"]}}}}}}"#);
+        let collection_result = std::panic::catch_unwind(|| ValueWireV1::decode_json_slice(collection.as_bytes()));
+        assert!(collection_result.is_ok(), "collection input panicked for {text}");
+        assert!(collection_result.unwrap().is_err(), "accepted collection input {text}");
+    }
+}
+
+#[cfg(feature = "json")]
+#[test]
 fn test_wire_payload_seed_accepts_historical_fraction() {
     let input = r#"{"scalar":{"time":"01:02:03.120"}}"#;
     let mut deserializer = serde_json::Deserializer::from_str(input);

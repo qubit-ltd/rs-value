@@ -178,7 +178,7 @@ fn canonical_declarations(block: &str) -> Option<CanonicalDeclarations> {
         if result.contains_key(&name) {
             return None;
         }
-        result.insert(name, (normalize_version_requirement(&version)?, features, defaults));
+        result.insert(name, (canonicalize_version_requirement(&version)?, features, defaults));
     }
     Some(result)
 }
@@ -292,7 +292,7 @@ fn parse_inline_dependency(value: &str) -> Option<(String, Vec<String>, bool)> {
 
 /// Canonicalizes a Cargo semantic version requirement for profile comparison.
 #[must_use]
-fn normalize_version_requirement(version: &str) -> Option<String> {
+fn canonicalize_version_requirement(version: &str) -> Option<String> {
     VersionReq::parse(version)
         .ok()
         .map(|requirement| requirement.to_string())

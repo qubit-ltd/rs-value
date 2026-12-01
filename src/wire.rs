@@ -53,6 +53,89 @@ pub(crate) fn validate_instant_year(year: i32) -> Result<(), ValueWireEncodeErro
     }
 }
 
+/// Parses RFC 3339 instants without allowing UTC normalization to cross the
+/// four-digit wire-year boundary inside the time crate.
+///
+/// # Parameters
+///
+/// * `input` - RFC 3339 timestamp text to parse.
+///
+/// # Returns
+///
+/// The normalized UTC instant when it falls within the supported wire years.
+///
+/// # Errors
+///
+/// Returns a diagnostic for malformed, out-of-range, or leap-second input.
+#[cfg(feature = "time")]
+fn parse_instant(input: &str) -> Result<::time::UtcDateTime, String> {
+    reject_leap_second(input, 17)?;
+    if instant_offset_crosses_wire_year(input) {
+        return Err("instant is outside the UTC range".to_owned());
+    }
+    let parsed = ::time::OffsetDateTime::parse(input, &::time::format_description::well_known::Rfc3339)
+        .map_err(|error| error.to_string())?;
+    let utc = parsed
+        .checked_to_utc()
+        .ok_or_else(|| "instant is outside the UTC range".to_owned())?;
+    validate_instant_year(utc.year()).map_err(|error| error.to_string())?;
+    Ok(utc)
+}
+
+/// Detects only numeric-offset values that cross the supported UTC year range.
+///
+/// # Parameters
+///
+/// * `input` - RFC 3339 timestamp text to inspect.
+///
+/// # Returns
+///
+/// `true` only when the local timestamp and numeric offset cross UTC year 0
+/// or 9999.
+#[cfg(feature = "time")]
+fn instant_offset_crosses_wire_year(input: &str) -> bool {
+    let lower_boundary = input.get(..10) == Some("0000-01-01");
+    let upper_boundary = input.get(..10) == Some("9999-12-31");
+    if !lower_boundary && !upper_boundary {
+        return false;
+    }
+    let bytes = input.as_bytes();
+    if bytes.get(10) != Some(&b'T') || bytes.get(13) != Some(&b':') || bytes.get(16) != Some(&b':') {
+        return false;
+    }
+    let Some(offset_start) = input.len().checked_sub(6) else {
+        return false;
+    };
+    if bytes.get(offset_start) != Some(&b'+') && bytes.get(offset_start) != Some(&b'-') {
+        return false;
+    }
+    if bytes.get(offset_start + 3) != Some(&b':') {
+        return false;
+    }
+    let component = |range: std::ops::Range<usize>| input.get(range)?.parse::<u32>().ok();
+    let (Some(hour), Some(minute), Some(second)) = (component(11..13), component(14..16), component(17..19)) else {
+        return false;
+    };
+    let (Some(offset_hour), Some(offset_minute)) = (
+        component(offset_start + 1..offset_start + 3),
+        component(offset_start + 4..input.len()),
+    ) else {
+        return false;
+    };
+    // Malformed fields are left to OffsetDateTime::parse; preflight only makes
+    // a decision for a syntactically plausible timestamp and offset.
+    if hour > 23 || minute > 59 || second > 59 || offset_hour > 23 || offset_minute > 59 {
+        return false;
+    }
+    let local_seconds = hour * 3_600 + minute * 60 + second;
+    let offset_seconds = offset_hour * 3_600 + offset_minute * 60;
+    match (lower_boundary, bytes.get(offset_start)) {
+        (true, Some(b'+')) => local_seconds < offset_seconds,
+        (false, Some(b'-')) => local_seconds + offset_seconds >= 86_400,
+        _ => false,
+    }
+}
+
 pub(crate) use crate::finite_float::float32;
 pub(crate) use crate::finite_float::float32_vec;
 pub(crate) use crate::finite_float::float64;
@@ -724,47 +807,13 @@ fn format_short_instant(value: &::time::UtcDateTime) -> Result<String, String> {
     format_short_datetime(&::time::PrimitiveDateTime::new(value.date(), value.time())).map(|text| text + "Z")
 }
 
-/// Checks the fixed-width UTC syntax required by the Wire V1 instant adapter.
-///
-/// # Parameters
-///
-/// * `input` - Instant text to validate before runtime parsing.
-///
-/// # Returns
-///
-/// `Ok(())` for a four-digit year followed by uppercase `Z`.
-///
-/// # Errors
-///
-/// Returns a diagnostic when the text has an unsupported year or UTC suffix.
-#[cfg(feature = "time")]
-fn require_rfc3339_utc(input: &str) -> Result<(), String> {
-    let bytes = input.as_bytes();
-    if bytes.len() < 20
-        || !bytes[..4].iter().all(u8::is_ascii_digit)
-        || bytes[4] != b'-'
-        || bytes[7] != b'-'
-        || bytes[10] != b'T'
-        || bytes[13] != b':'
-        || bytes[16] != b':'
-        || bytes.last() != Some(&b'Z')
-    {
-        return Err("instant must use a four-digit UTC year and uppercase Z".to_owned());
-    }
-    Ok(())
-}
-
 #[cfg(feature = "time")]
 define_time_wire!(
     instant,
     instant_vec,
-    [time::UtcDateTime, time::format_description::well_known::Rfc3339],
+    [time::UtcDateTime],
     UtcDateTime,
-    |input| {
-        super::require_rfc3339_utc(input)?;
-        super::reject_leap_second(input, 17)?;
-        UtcDateTime::parse(input, &Rfc3339).map_err(|error| error.to_string())
-    },
+    super::parse_instant,
     |value: &UtcDateTime| super::format_wire_instant(value),
     |value: &UtcDateTime| super::format_short_instant(value),
     serde::ser::Error => |value: &UtcDateTime| {
@@ -1324,6 +1373,31 @@ mod contract_boundary_tests {
             super::validate_instant_year(10_000),
             Err(crate::ValueWireEncodeError::InstantYearOutOfRange { year: 10_000 }),
         ));
+    }
+
+    #[cfg(feature = "time")]
+    #[test]
+    fn test_instant_offset_preflight_only_rejects_actual_utc_year_crossings() {
+        for input in [
+            "0000-06-01T12:00:00+01:00",
+            "9999-06-01T12:00:00-01:00",
+            "0000-01-01T00:00:00+00:00",
+            "9999-12-31T23:59:59-00:00",
+        ] {
+            let parsed = super::parse_instant(input).expect("in-range UTC year should parse");
+            assert!(
+                (0..=9999).contains(&parsed.year()),
+                "unexpected normalized year for {input}"
+            );
+        }
+
+        for input in ["0000-01-01T00:00:00+23:59", "9999-12-31T23:59:59-23:59"] {
+            assert!(
+                super::instant_offset_crosses_wire_year(input),
+                "missed crossing for {input}"
+            );
+            assert!(super::parse_instant(input).is_err(), "accepted crossing input {input}");
+        }
     }
 
     #[cfg(feature = "big-decimal")]
