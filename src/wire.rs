@@ -400,7 +400,7 @@ macro_rules! define_time_wire {
                 super::serialize_temporal(value, serializer, $format)
             }
 
-            /// Deserializes the time value only from its canonical V1 format.
+            /// Deserializes the time value from its historical or migration V1 format.
             ///
             /// # Type Parameters
             ///
@@ -465,7 +465,7 @@ macro_rules! define_time_wire {
                 super::serialize_temporal_vec(values, serializer, $format)
             }
 
-            /// Deserializes time values only from their canonical V1 format.
+            /// Deserializes time values from their historical or migration V1 format.
             ///
             /// # Type Parameters
             ///

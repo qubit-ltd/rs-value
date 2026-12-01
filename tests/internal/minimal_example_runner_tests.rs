@@ -17,6 +17,7 @@ use std::process::Command;
 use std::time::SystemTime;
 use std::time::UNIX_EPOCH;
 
+use semver::VersionReq;
 use toml::Table;
 
 use super::super::ExampleMode;
@@ -273,7 +274,7 @@ fn parse_inline_dependency(value: &str) -> Option<(String, Vec<String>, bool)> {
     {
         return None;
     }
-    let version = table.get("version")?.as_str()?.to_owned();
+    let version = normalize_version_requirement(table.get("version")?.as_str()?)?;
     let features = match table.get("features") {
         None => Vec::new(),
         Some(value) => value
@@ -287,6 +288,14 @@ fn parse_inline_dependency(value: &str) -> Option<(String, Vec<String>, bool)> {
         Some(value) => value.as_bool()?,
     };
     Some((version, features, defaults))
+}
+
+/// Canonicalizes a Cargo semantic version requirement for profile comparison.
+#[must_use]
+fn normalize_version_requirement(version: &str) -> Option<String> {
+    VersionReq::parse(version)
+        .ok()
+        .map(|requirement| requirement.to_string())
 }
 
 /// Checks one isolated consumer, returning compiler diagnostics for
@@ -576,18 +585,18 @@ mod tests {
             (
                 "empty feature array",
                 r#"{ version = "0.13", features = [] }"#,
-                Some(("0.13".to_owned(), vec![], true)),
+                Some(("^0.13".to_owned(), vec![], true)),
             ),
             (
                 "single feature",
                 r#"{ version = "0.13", features = ["converter"] }"#,
-                Some(("0.13".to_owned(), vec!["converter".to_owned()], true)),
+                Some(("^0.13".to_owned(), vec!["converter".to_owned()], true)),
             ),
             (
                 "reordered fields",
                 r#"{ features = ["converter", "json"], default-features = false, version = "0.13" }"#,
                 Some((
-                    "0.13".to_owned(),
+                    "^0.13".to_owned(),
                     vec!["converter".to_owned(), "json".to_owned()],
                     false,
                 )),
@@ -595,14 +604,15 @@ mod tests {
             (
                 "default feature and default-features values",
                 r#"{ version = "0.13" }"#,
-                Some(("0.13".to_owned(), vec![], true)),
+                Some(("^0.13".to_owned(), vec![], true)),
             ),
             (
                 "comma in feature string",
                 r#"{ version = "0.13", features = ["json,wire"] }"#,
-                Some(("0.13".to_owned(), vec!["json,wire".to_owned()], true)),
+                Some(("^0.13".to_owned(), vec!["json,wire".to_owned()], true)),
             ),
             ("missing version", r#"{ features = [] }"#, None),
+            ("invalid version requirement", r#"{ version = "not-a-version" }"#, None),
             ("non-string version", r#"{ version = 13 }"#, None),
             (
                 "non-boolean default-features",
@@ -636,7 +646,7 @@ mod tests {
         assert_eq!(
             actual,
             Some((
-                "0.13".to_owned(),
+                "^0.13".to_owned(),
                 vec!["converter".to_owned(), "json".to_owned()],
                 false,
             ))
@@ -652,6 +662,9 @@ mod tests {
         };
         let valid = "[dependencies]\nqubit-value = { version = \"0.13\", default-features = false, features = [\"converter\", \"json\"] }";
         assert!(super::validate_declarations(&profile, valid).is_ok());
+
+        let equivalent_caret_version = "[dependencies]\nqubit-value = { version = \"^0.13\", default-features = false, features = [\"converter\", \"json\"] }";
+        assert!(super::validate_declarations(&profile, equivalent_caret_version).is_ok());
 
         let missing_feature = "[dependencies]\nqubit-value = { version = \"0.13\", default-features = false, features = [\"converter\"] }";
         let error = super::validate_declarations(&profile, missing_feature).unwrap_err();
