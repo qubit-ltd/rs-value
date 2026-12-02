@@ -116,6 +116,18 @@ where
     assert_eq!(writer.flush_calls, 1);
 }
 
+/// Checks that owned and borrowed envelope vectors and writers retain bytes.
+fn assert_owned_borrowed_wire_bytes(owned: &ValueWireV1, borrowed: &ValueWireRefV1<'_>, expected: &[u8]) {
+    assert_eq!(owned.to_json_vec().unwrap(), expected);
+    assert_eq!(borrowed.to_json_vec().unwrap(), expected);
+    let mut owned_output = Vec::new();
+    let mut borrowed_output = Vec::new();
+    owned.to_json_writer(&mut owned_output).unwrap();
+    borrowed.to_json_writer(&mut borrowed_output).unwrap();
+    assert_eq!(owned_output, expected);
+    assert_eq!(borrowed_output, expected);
+}
+
 #[test]
 fn test_value_wire_v1_default_json_limits_are_stable() {
     let decode = ValueWireV1::default_json_decode_limits();
@@ -574,8 +586,10 @@ fn test_wire_bytes_preserve_signed_zero_across_shapes_and_public_writers() {
             let positive_values = MultiValues::new([0.0 as $number]);
             let negative_values = MultiValues::new([-0.0 as $number]);
             assert_eq!(positive_values, negative_values, "single-item collection Eq normalizes signed zero");
-            let positive_wire = ValueWireV1::try_from(positive_values).unwrap();
-            let negative_wire = ValueWireV1::try_from(negative_values).unwrap();
+            let positive_borrowed = ValueWireRefV1::try_from(&positive_values).unwrap();
+            let negative_borrowed = ValueWireRefV1::try_from(&negative_values).unwrap();
+            let positive_wire = ValueWireV1::try_from(positive_values.clone()).unwrap();
+            let negative_wire = ValueWireV1::try_from(negative_values.clone()).unwrap();
             let positive_collection = concat!(
                 r#"{"version":1,"value":{"collection":{""#,
                 $tag,
@@ -586,8 +600,16 @@ fn test_wire_bytes_preserve_signed_zero_across_shapes_and_public_writers() {
                 $tag,
                 r#"":[-0.0]}}}"#
             );
-            assert_eq!(positive_wire.to_json_vec().unwrap(), positive_collection.as_bytes());
-            assert_eq!(negative_wire.to_json_vec().unwrap(), negative_collection.as_bytes());
+            assert_owned_borrowed_wire_bytes(
+                &positive_wire,
+                &positive_borrowed,
+                positive_collection.as_bytes(),
+            );
+            assert_owned_borrowed_wire_bytes(
+                &negative_wire,
+                &negative_borrowed,
+                negative_collection.as_bytes(),
+            );
         }};
     }
 
@@ -615,6 +637,18 @@ fn test_wire_bytes_preserve_big_decimal_representation_across_shapes() {
         two_wire.to_json_vec().unwrap(),
         br#"{"version":1,"value":{"scalar":{"bigdecimal":{"coefficient":"100","scale":2}}}}"#
     );
+    let one_scalar_borrowed = ValueWireRefV1::try_from(&one_scalar).unwrap();
+    let two_scalar_borrowed = ValueWireRefV1::try_from(&two_scalar).unwrap();
+    assert_owned_borrowed_wire_bytes(
+        &one_wire,
+        &one_scalar_borrowed,
+        br#"{"version":1,"value":{"scalar":{"bigdecimal":{"coefficient":"10","scale":1}}}}"#,
+    );
+    assert_owned_borrowed_wire_bytes(
+        &two_wire,
+        &two_scalar_borrowed,
+        br#"{"version":1,"value":{"scalar":{"bigdecimal":{"coefficient":"100","scale":2}}}}"#,
+    );
     let one_named = NamedValue::new("decimal", one_scalar);
     let two_named = NamedValue::new("decimal", two_scalar);
     assert_eq!(
@@ -629,18 +663,20 @@ fn test_wire_bytes_preserve_big_decimal_representation_across_shapes() {
     let one_values = MultiValues::new([one_decimal]);
     let two_values = MultiValues::new([two_decimals]);
     assert_eq!(one_values, two_values, "single-item BigDecimal collection Eq is numeric");
-    let one_wire = ValueWireV1::try_from(one_values).unwrap();
-    let two_wire = ValueWireV1::try_from(two_values).unwrap();
+    let one_borrowed = ValueWireRefV1::try_from(&one_values).unwrap();
+    let two_borrowed = ValueWireRefV1::try_from(&two_values).unwrap();
+    let one_wire = ValueWireV1::try_from(one_values.clone()).unwrap();
+    let two_wire = ValueWireV1::try_from(two_values.clone()).unwrap();
     let one_bytes = one_wire.to_json_vec().unwrap();
     let two_bytes = two_wire.to_json_vec().unwrap();
-    assert_eq!(
-        one_bytes,
-        br#"{"version":1,"value":{"collection":{"bigdecimal":[{"coefficient":"10","scale":1}]}}}"#
-    );
-    assert_eq!(
-        two_bytes,
-        br#"{"version":1,"value":{"collection":{"bigdecimal":[{"coefficient":"100","scale":2}]}}}"#
-    );
+    let one_expected =
+        br#"{"version":1,"value":{"collection":{"bigdecimal":[{"coefficient":"10","scale":1}]}}}"#;
+    let two_expected =
+        br#"{"version":1,"value":{"collection":{"bigdecimal":[{"coefficient":"100","scale":2}]}}}"#;
+    assert_eq!(one_bytes, one_expected);
+    assert_eq!(two_bytes, two_expected);
+    assert_owned_borrowed_wire_bytes(&one_wire, &one_borrowed, one_expected);
+    assert_owned_borrowed_wire_bytes(&two_wire, &two_borrowed, two_expected);
 }
 
 #[test]
