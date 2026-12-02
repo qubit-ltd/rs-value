@@ -569,12 +569,30 @@ fn test_wire_bytes_preserve_signed_zero_across_shapes_and_public_writers() {
                 positive_values, negative_values,
                 "single-item collection Eq normalizes signed zero"
             );
-            let positive_wire = ValueWireV1::try_from(positive_values).unwrap();
-            let negative_wire = ValueWireV1::try_from(negative_values).unwrap();
-            let positive_collection = concat!(r#"{"version":1,"value":{"collection":{""#, $tag, r#"":[0.0]}}}"#);
-            let negative_collection = concat!(r#"{"version":1,"value":{"collection":{""#, $tag, r#"":[-0.0]}}}"#);
-            assert_eq!(positive_wire.to_json_vec().unwrap(), positive_collection.as_bytes());
-            assert_eq!(negative_wire.to_json_vec().unwrap(), negative_collection.as_bytes());
+            let positive_borrowed = ValueWireRefV1::try_from(&positive_values).unwrap();
+            let negative_borrowed = ValueWireRefV1::try_from(&negative_values).unwrap();
+            let positive_wire = ValueWireV1::try_from(positive_values.clone()).unwrap();
+            let negative_wire = ValueWireV1::try_from(negative_values.clone()).unwrap();
+            let positive_collection = concat!(
+                r#"{"version":1,"value":{"collection":{""#,
+                $tag,
+                r#"":[0.0]}}}"#
+            );
+            let negative_collection = concat!(
+                r#"{"version":1,"value":{"collection":{""#,
+                $tag,
+                r#"":[-0.0]}}}"#
+            );
+            assert_owned_borrowed_wire_bytes(
+                &positive_wire,
+                &positive_borrowed,
+                positive_collection.as_bytes(),
+            );
+            assert_owned_borrowed_wire_bytes(
+                &negative_wire,
+                &negative_borrowed,
+                negative_collection.as_bytes(),
+            );
         }};
     }
 
@@ -619,8 +637,10 @@ fn test_wire_bytes_preserve_big_decimal_representation_across_shapes() {
         one_values, two_values,
         "single-item BigDecimal collection Eq is numeric"
     );
-    let one_wire = ValueWireV1::try_from(one_values).unwrap();
-    let two_wire = ValueWireV1::try_from(two_values).unwrap();
+    let one_borrowed = ValueWireRefV1::try_from(&one_values).unwrap();
+    let two_borrowed = ValueWireRefV1::try_from(&two_values).unwrap();
+    let one_wire = ValueWireV1::try_from(one_values.clone()).unwrap();
+    let two_wire = ValueWireV1::try_from(two_values.clone()).unwrap();
     let one_bytes = one_wire.to_json_vec().unwrap();
     let two_bytes = two_wire.to_json_vec().unwrap();
     assert_eq!(
