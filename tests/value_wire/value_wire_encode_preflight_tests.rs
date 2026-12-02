@@ -208,6 +208,42 @@ fn test_preflight_typed_unset_collection_uses_label_bytes_and_rolls_back() {
     );
 }
 
+#[test]
+fn test_preflight_typed_unset_collection_string_budget_boundary() {
+    let unset = MultiValues::Unset(DataType::UInt128);
+    let limits = JsonEncodeLimits::builder().max_string_bytes(6).build();
+    assert_exact_limit(
+        ValueWireEncodePreflight::new(limits)
+            .check_values(&unset)
+            .expect_err("typed-unset tag must exceed a six-byte string budget"),
+        JsonResource::StringBytes,
+        7,
+        6,
+    );
+    assert_exact_limit(
+        ValueWireEncodePreflight::new(limits)
+            .check_container(&ValueContainer::Collection(unset.clone()))
+            .expect_err("container typed-unset tag must exceed a six-byte string budget"),
+        JsonResource::StringBytes,
+        7,
+        6,
+    );
+
+    let limits = JsonEncodeLimits::builder().max_string_bytes(7).build();
+    ValueWireEncodePreflight::new(limits)
+        .check_values(&unset)
+        .expect("typed-unset tag fits a seven-byte string budget");
+    ValueWireEncodePreflight::new(limits)
+        .check_container(&ValueContainer::Collection(unset))
+        .expect("container typed-unset tag fits a seven-byte string budget");
+
+    let empty = MultiValues::UInt128(Vec::new());
+    let limits = JsonEncodeLimits::builder().max_string_bytes(6).build();
+    ValueWireEncodePreflight::new(limits)
+        .check_values(&empty)
+        .expect("a concrete empty array has no typed-unset tag string");
+}
+
 /// Fills the key payload budget, then checks that a rejected call restores it.
 fn assert_three_key_calls<F>(mut checker: ValueWireEncodePreflight, mut check: F, rollback_message: &str)
 where
