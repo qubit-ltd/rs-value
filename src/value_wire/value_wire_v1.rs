@@ -14,8 +14,6 @@ use std::io::Write;
 #[cfg(feature = "json")]
 use qubit_budget::json::JsonDecodeLimits;
 #[cfg(feature = "json")]
-use qubit_budget::json::JsonDecodeSession;
-#[cfg(feature = "json")]
 use qubit_budget::json::JsonEncodeLimits;
 #[cfg(feature = "json")]
 use qubit_budget::json::JsonEncodeSession;
@@ -158,9 +156,11 @@ impl ValueWireV1 {
     #[cfg(feature = "json")]
     #[inline]
     #[cfg_attr(docsrs, doc(cfg(feature = "json")))]
-    pub fn decode_json_slice_with_limits(input: &[u8], limits: JsonDecodeLimits) -> Result<Self, ValueWireDecodeError> {
-        let session = JsonDecodeSession::from_limits(limits);
-        super::decode_wire_json_slice_with_session(input, session)
+    pub fn decode_json_slice_with_limits(
+        input: &[u8],
+        limits: JsonDecodeLimits,
+    ) -> Result<Self, ValueWireDecodeError> {
+        super::decode_wire_json_slice_with_limits(input, limits)
     }
 
     /// Returns the default JSON resource profile for complete V1 documents.

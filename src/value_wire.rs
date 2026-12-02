@@ -32,6 +32,8 @@ use serde::Serialize;
 use serde::Serializer;
 use serde::de::Error as _;
 #[cfg(feature = "json")]
+use serde::de::IgnoredAny;
+#[cfg(feature = "json")]
 use serde_json::error::Category;
 
 use crate::ValueContainer;
@@ -147,12 +149,22 @@ pub(crate) fn default_json_encode_limits() -> JsonEncodeLimits {
 /// envelope declares another `u8` version, or
 /// [`ValueWireDecodeError::InvalidJson`] when typed decoding fails.
 #[cfg(feature = "json")]
-pub(crate) fn decode_wire_json_slice_with_session(
+pub(crate) fn decode_wire_json_slice_with_limits(
     input: &[u8],
-    session: JsonDecodeSession,
+    limits: JsonDecodeLimits,
 ) -> Result<ValueWireV1, ValueWireDecodeError> {
-    let mut decoder = JsonDecoder::new(session);
-    let tree = decoder.decode_value_utf8(input).map_err(ValueWireDecodeError::from)?;
+    let mut decoder = JsonDecoder::new(JsonDecodeSession::from_limits(limits));
+    let tree = match decoder.decode_value_utf8(input) {
+        Ok(tree) => tree,
+        Err(error) if error.materialization_error_reason().is_some() => {
+            let mut fallback = JsonDecoder::new(JsonDecodeSession::from_limits(limits));
+            return match fallback.decode_unique_utf8::<IgnoredAny>(input) {
+                Ok(_) => Err(ValueWireDecodeError::from(error)),
+                Err(fallback_error) => Err(ValueWireDecodeError::from(fallback_error)),
+            };
+        }
+        Err(error) => return Err(ValueWireDecodeError::from(error)),
+    };
     let value = tree.as_value();
     let Some(object) = value.as_object() else {
         return Err(ValueWireDecodeError::deserialize(Category::Data, 0, 0));

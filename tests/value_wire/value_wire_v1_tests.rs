@@ -271,8 +271,8 @@ fn test_bounded_decode_reports_unsupported_version() {
 #[test]
 fn test_bounded_decode_dispatches_after_reading_either_envelope_field_order() {
     for input in [
-        br#"{"version":2,"value":{"scalar":{"int32":1}}}"#.as_slice(),
-        br#"{"value":{"scalar":{"int32":1}},"version":2}"#.as_slice(),
+        br#"{"version":2,"value":{"unknown":{"key":1}}}"#.as_slice(),
+        br#"{"value":{"unknown":{"key":1}},"version":2}"#.as_slice(),
     ] {
         let error = ValueWireV1::decode_json_slice(input).expect_err("version two must be rejected");
         assert!(matches!(
@@ -288,6 +288,51 @@ fn test_bounded_decode_dispatches_after_reading_either_envelope_field_order() {
             ValueWireDecodeError::UnsupportedVersion { expected: 1, actual: 2 }
         ));
     }
+}
+
+#[test]
+fn test_bounded_decode_prefers_trailing_syntax_after_duplicate_key() {
+    let input = br#"{"version":2,"value":{"k":0,"k":1}} extra"#;
+    let error = ValueWireV1::decode_json_slice(input).expect_err("trailing input must be rejected");
+
+    let ValueWireDecodeError::Syntax(source) = error else {
+        panic!("trailing syntax must take precedence over duplicate-key materialization");
+    };
+    assert_eq!(source.line(), 1);
+    assert_eq!(source.column(), 37);
+}
+
+#[test]
+fn test_bounded_decode_prefers_node_budget_after_duplicate_key() {
+    let input = br#"{"version":2,"value":{"k":0,"k":1},"rest":[]}"#;
+    let limits = JsonDecodeLimits::builder().max_nodes(5).build();
+    let error = ValueWireV1::decode_json_slice_with_limits(input, limits)
+        .expect_err("node budget must be enforced despite duplicate keys");
+
+    assert!(matches!(
+        error,
+        ValueWireDecodeError::Budget(
+            BudgetError::LimitExceeded {
+                resource: JsonResource::Nodes,
+                ..
+            } | BudgetError::Insufficient {
+                resource: JsonResource::Nodes,
+                ..
+            }
+        )
+    ));
+}
+
+#[test]
+fn test_bounded_decode_keeps_duplicate_key_error_private() {
+    let input = br#"{"version":2,"value":{"k":0,"k":1}}"#;
+    let error = ValueWireV1::decode_json_slice(input).expect_err("duplicate keys must fail");
+    let ValueWireDecodeError::InvalidJson(metadata) = error else {
+        panic!("a pure duplicate-key failure remains a data error");
+    };
+
+    assert_eq!(metadata.classify(), serde_json::error::Category::Data);
+    assert!(!metadata.to_string().contains(std::str::from_utf8(input).expect("valid test input")));
 }
 
 #[test]
