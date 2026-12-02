@@ -10,7 +10,11 @@
 
 use std::io;
 use std::io::Write;
+#[cfg(feature = "big-decimal")]
+use std::str::FromStr;
 
+#[cfg(feature = "big-decimal")]
+use bigdecimal::BigDecimal;
 use qubit_budget::BudgetError;
 use qubit_budget::json::JsonDecodeLimits;
 use qubit_budget::json::JsonEncodeLimits;
@@ -506,6 +510,126 @@ fn test_value_wire_ref_v1_bounded_encoding_matches_owned_wire() {
             .to_json_vec_with_limits(ValueWireV1::default_json_encode_limits())
             .expect("borrowed wire should encode"),
         owned.to_json_vec().expect("owned wire should encode")
+    );
+}
+
+#[test]
+fn test_wire_bytes_preserve_signed_zero_across_shapes_and_public_writers() {
+    macro_rules! check_signed_zero {
+        ($value:ident, $number:ty, $tag:literal) => {{
+            let positive = Value::$value(0.0 as $number);
+            let negative = Value::$value(-0.0 as $number);
+            assert_eq!(positive, negative, "Rust Eq normalizes signed zero");
+            let positive_wire = ValueWireV1::try_from(positive).unwrap();
+            let negative_wire = ValueWireV1::try_from(negative).unwrap();
+            let positive_scalar = concat!(
+                r#"{"version":1,"value":{"scalar":{""#,
+                $tag,
+                r#"":0.0}}}"#
+            );
+            let negative_scalar = concat!(
+                r#"{"version":1,"value":{"scalar":{""#,
+                $tag,
+                r#"":-0.0}}}"#
+            );
+            assert_eq!(positive_wire.to_json_vec().unwrap(), positive_scalar.as_bytes());
+            assert_eq!(negative_wire.to_json_vec().unwrap(), negative_scalar.as_bytes());
+
+            let positive_values = MultiValues::new([0.0 as $number]);
+            let negative_values = MultiValues::new([-0.0 as $number]);
+            assert_eq!(positive_values, negative_values, "single-item collection Eq normalizes signed zero");
+            let positive_wire = ValueWireV1::try_from(positive_values).unwrap();
+            let negative_wire = ValueWireV1::try_from(negative_values).unwrap();
+            let positive_collection = concat!(
+                r#"{"version":1,"value":{"collection":{""#,
+                $tag,
+                r#"":[0.0]}}}"#
+            );
+            let negative_collection = concat!(
+                r#"{"version":1,"value":{"collection":{""#,
+                $tag,
+                r#"":[-0.0]}}}"#
+            );
+            assert_eq!(positive_wire.to_json_vec().unwrap(), positive_collection.as_bytes());
+            assert_eq!(negative_wire.to_json_vec().unwrap(), negative_collection.as_bytes());
+        }};
+    }
+
+    check_signed_zero!(Float32, f32, "float32");
+    check_signed_zero!(Float64, f64, "float64");
+}
+
+#[cfg(feature = "big-decimal")]
+#[test]
+fn test_wire_bytes_preserve_big_decimal_representation_across_shapes() {
+    let one_decimal = BigDecimal::from_str("1.0").unwrap();
+    let two_decimals = BigDecimal::from_str("1.00").unwrap();
+    assert_eq!(one_decimal, two_decimals, "BigDecimal Eq is numeric");
+
+    let one_scalar = Value::BigDecimal(one_decimal.clone());
+    let two_scalar = Value::BigDecimal(two_decimals.clone());
+    assert_eq!(one_scalar, two_scalar);
+    let one_wire = ValueWireV1::try_from(one_scalar.clone()).unwrap();
+    let two_wire = ValueWireV1::try_from(two_scalar.clone()).unwrap();
+    assert_eq!(
+        one_wire.to_json_vec().unwrap(),
+        br#"{"version":1,"value":{"scalar":{"bigdecimal":{"coefficient":"10","scale":1}}}}"#
+    );
+    assert_eq!(
+        two_wire.to_json_vec().unwrap(),
+        br#"{"version":1,"value":{"scalar":{"bigdecimal":{"coefficient":"100","scale":2}}}}"#
+    );
+
+    let one_values = MultiValues::new([one_decimal]);
+    let two_values = MultiValues::new([two_decimals]);
+    assert_eq!(one_values, two_values, "single-item BigDecimal collection Eq is numeric");
+    let one_wire = ValueWireV1::try_from(one_values).unwrap();
+    let two_wire = ValueWireV1::try_from(two_values).unwrap();
+    let one_bytes = one_wire.to_json_vec().unwrap();
+    let two_bytes = two_wire.to_json_vec().unwrap();
+    assert_eq!(
+        one_bytes,
+        br#"{"version":1,"value":{"collection":{"bigdecimal":[{"coefficient":"10","scale":1}]}}}"#
+    );
+    assert_eq!(
+        two_bytes,
+        br#"{"version":1,"value":{"collection":{"bigdecimal":[{"coefficient":"100","scale":2}]}}}"#
+    );
+}
+
+#[test]
+fn test_owned_and_borrowed_writers_match_vecs_and_named_inner_wire_is_stable() {
+    let value = ValueContainer::from(42_i32);
+    let owned = ValueWireV1::try_from(value.clone()).unwrap();
+    let borrowed = ValueWireRefV1::try_from(&value).unwrap();
+    let owned_bytes = owned.to_json_vec().unwrap();
+    let borrowed_bytes = borrowed.to_json_vec().unwrap();
+    assert_eq!(owned_bytes, borrowed_bytes);
+    let mut owned_writer = Vec::new();
+    let mut borrowed_writer = Vec::new();
+    owned.to_json_writer(&mut owned_writer).unwrap();
+    borrowed.to_json_writer(&mut borrowed_writer).unwrap();
+    assert_eq!(owned_writer, owned_bytes);
+    assert_eq!(borrowed_writer, borrowed_bytes);
+
+    let payload = ValueWirePayloadV1::try_from(Value::Int32(42)).unwrap();
+    let payload_value = Value::Int32(42);
+    let payload_ref = ValueWirePayloadRefV1::from_value(&payload_value).unwrap();
+    let owned_payload_bytes = payload.to_json_vec().unwrap();
+    let borrowed_payload_bytes = payload_ref.to_json_vec().unwrap();
+    assert_eq!(owned_payload_bytes, borrowed_payload_bytes);
+    let mut owned_payload_writer = Vec::new();
+    let mut borrowed_payload_writer = Vec::new();
+    payload.to_json_writer(&mut owned_payload_writer).unwrap();
+    payload_ref.to_json_writer(&mut borrowed_payload_writer).unwrap();
+    assert_eq!(owned_payload_writer, owned_payload_bytes);
+    assert_eq!(borrowed_payload_writer, borrowed_payload_bytes);
+
+    let named = NamedValue::new("answer", Value::Int32(42));
+    let named_bytes = to_vec(&named).unwrap();
+    assert_eq!(
+        named_bytes,
+        br#"{"name":"answer","value":{"version":1,"value":{"scalar":{"int32":42}}}}"#
     );
 }
 

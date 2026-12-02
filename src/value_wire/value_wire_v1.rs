@@ -36,11 +36,16 @@ use crate::ValueContainer;
 
 /// Stable version-one wire DTO for a scalar or homogeneous collection.
 ///
-/// Canonical JSON output is byte-stable for the same value under the
-/// supported `serde_json` version and configuration, with canonical field
-/// and object-key order, including recursively nested JSON objects. Other
-/// Serde formats may represent this DTO, but their bytes are outside this
-/// stability contract. See the [crate documentation](crate).
+/// Canonical JSON output is byte-stable when the Wire fields, shape, payload
+/// representation, and supported `serde_json` version and configuration are
+/// fixed, with canonical field and object-key order, including recursively
+/// nested JSON objects. Rust `Eq` normalizes signed zero and `BigDecimal`
+/// representations while Wire V1 preserves them: equal `0.0` and `-0.0`
+/// produce distinct JSON text, as do equal `BigDecimal` values `1.0` and
+/// `1.00` (coefficient/scale `10`/`1` and `100`/`2`). Wire bytes used for a
+/// digest or cache key therefore identify a representation rather than an
+/// `Eq` equivalence class. Other Serde formats may represent this DTO, but
+/// their bytes are outside this stability contract. See the [crate documentation](crate).
 ///
 /// V1 is closed: existing tags, shapes, and payload representations cannot
 /// change, and future runtime data types require a new wire version instead

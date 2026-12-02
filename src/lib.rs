@@ -44,10 +44,16 @@
 //!   convert them to [`ValueWireV1`] for a versioned envelope or
 //!   [`ValueWirePayloadV1`] for an embedded, unversioned payload. These
 //!   explicit DTOs define a type-preserving representation whose canonical JSON
-//!   bytes are stable for the same value under the supported `serde_json`
-//!   version and configuration. String-map keys and nested JSON object keys are
-//!   sorted lexicographically. Other Serde formats are representations outside
-//!   this byte stability contract. Legacy bare enum forms are rejected.
+//!   bytes are stable for the same value when the Wire fields, shape, payload
+//!   representation, and supported `serde_json` version and configuration are
+//!   fixed. String-map keys and nested JSON object keys are sorted
+//!   lexicographically. Rust `Eq` normalizes signed zero and `BigDecimal`
+//!   representations, while Wire V1 preserves them: equal `0.0` and `-0.0`
+//!   produce distinct JSON text, as do equal `BigDecimal` values `1.0` and
+//!   `1.00` (coefficient/scale `10`/`1` and `100`/`2`). Wire bytes used for a
+//!   digest or cache key therefore identify a representation, not an `Eq`
+//!   equivalence class. Other Serde formats are representations outside this
+//!   byte stability contract. Legacy bare enum forms are rejected.
 //! - [`ValueWireV1Seed`] and [`ValueWirePayloadV1Seed`] serve generic Serde
 //!   decoders: the envelope seed keeps fixed safe diagnostics, while the
 //!   payload seed preserves the supplied deserializer's errors. Named wrappers
