@@ -110,14 +110,8 @@ fn test_wire_rejects_fractional_zero_and_accepts_canonical_seconds() {
             format!(r#"{{"name":"clock","value":{{"version":1,"value":{{"scalar":{{"{tag}":"{canonical}"}}}}}}}}"#);
         let named_scalar_bad =
             format!(r#"{{"name":"clock","value":{{"version":1,"value":{{"scalar":{{"{tag}":"{noncanonical}"}}}}}}}}"#);
-        assert!(
-            from_str::<NamedValue>(&named_scalar).is_ok(),
-            "{named_scalar}"
-        );
-        assert!(
-            from_str::<NamedValue>(&named_scalar_bad).is_err(),
-            "{named_scalar_bad}"
-        );
+        assert!(from_str::<NamedValue>(&named_scalar).is_ok(), "{named_scalar}");
+        assert!(from_str::<NamedValue>(&named_scalar_bad).is_err(), "{named_scalar_bad}");
         let named_collection = format!(
             r#"{{"name":"clocks","value":{{"version":1,"value":{{"collection":{{"{tag}":["{canonical}"]}}}}}}}}"#
         );
@@ -184,10 +178,7 @@ fn test_wire_reads_historical_precision_and_rewrites_canonically() {
         let fixture = format!(r#"{{"version":1,"value":{{"scalar":{{"{tag}":"{historical}"}}}}}}"#);
         let canonical = format!(r#"{{"version":1,"value":{{"scalar":{{"{tag}":"{canonical}"}}}}}}"#);
         let decoded = ValueWireV1::decode_json_slice(fixture.as_bytes()).expect("historical V1 fraction should decode");
-        assert_eq!(
-            to_value(decoded).unwrap(),
-            from_str::<JsonValue>(&canonical).unwrap()
-        );
+        assert_eq!(to_value(decoded).unwrap(), from_str::<JsonValue>(&canonical).unwrap());
     }
 
     let short = br#"{"version":1,"value":{"scalar":{"time":"01:02:03.12"}}}"#;
@@ -447,9 +438,7 @@ fn test_temporal_projection_charges_the_final_rendered_text() {
                 )
                 .build();
             assert_eq!(
-                value
-                    .to_json_value_with(&ConversionPolicy::default(), &exact)
-                    .unwrap(),
+                value.to_json_value_with(&ConversionPolicy::default(), &exact).unwrap(),
                 expected
             );
             let short = ConversionLimits::builder()
@@ -459,11 +448,7 @@ fn test_temporal_projection_charges_the_final_rendered_text() {
                         .build(),
                 )
                 .build();
-            assert!(
-                value
-                    .to_json_value_with(&ConversionPolicy::default(), &short)
-                    .is_err()
-            );
+            assert!(value.to_json_value_with(&ConversionPolicy::default(), &short).is_err());
         }};
     }
 

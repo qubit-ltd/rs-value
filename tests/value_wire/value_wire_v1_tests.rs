@@ -333,7 +333,11 @@ fn test_bounded_decode_keeps_duplicate_key_error_private() {
     };
 
     assert_eq!(metadata.classify(), JsonCategory::Data);
-    assert!(!metadata.to_string().contains(std::str::from_utf8(input).expect("valid test input")));
+    assert!(
+        !metadata
+            .to_string()
+            .contains(std::str::from_utf8(input).expect("valid test input"))
+    );
 }
 
 #[test]
