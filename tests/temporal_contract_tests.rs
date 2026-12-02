@@ -35,7 +35,7 @@ use serde::de::DeserializeSeed;
 use serde_json::Deserializer as JsonDeserializer;
 #[cfg(feature = "json")]
 use serde_json::Value as JsonValue;
-#[cfg(feature = "json")]
+#[cfg(feature = "time")]
 use serde_json::from_slice;
 #[cfg(feature = "json")]
 use serde_json::from_str;
@@ -43,9 +43,9 @@ use serde_json::from_str;
 use serde_json::json;
 #[cfg(feature = "json")]
 use serde_json::to_string;
-#[cfg(feature = "json")]
+#[cfg(feature = "time")]
 use serde_json::to_value;
-#[cfg(feature = "json")]
+#[cfg(feature = "time")]
 use serde_json::to_vec;
 use time::Date;
 use time::Month;
