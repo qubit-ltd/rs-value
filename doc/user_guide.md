@@ -136,7 +136,7 @@ let decoded: UtcDateTime = value.get()?;
 assert_eq!(decoded, instant);
 ```
 
-Earlier Chrono integrations should migrate Rust types as follows: `NaiveDate` to `time::Date`, `NaiveTime` to `time::Time`, `NaiveDateTime` to `time::PrimitiveDateTime`, and `DateTime<Utc>` to `time::UtcDateTime`. Enable the `time` feature and add `time` as a direct dependency when application code names these types.
+Earlier Chrono integrations should migrate Rust types as follows: `NaiveDate` to `time::Date`, `NaiveTime` to `time::Time`, `NaiveDateTime` to `time::PrimitiveDateTime`, and `DateTime<Utc>` to `time::UtcDateTime`. Replace the old `chrono` feature with `time`, and add `time` as a direct dependency when application code names these types. For stored temporal values, follow the [historical reader migration steps](design.md#temporal-v1-compatibility-and-migration) before replacing source data.
 
 Use the following dependencies to run every example in this guide. The scenario
 itself needs only `qubit-value` with `converter` plus `qubit-datatype`; the
@@ -153,6 +153,7 @@ qubit-json = "0.12"
 qubit-redact = { version = "0.10", default-features = false }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
+time = { version = "^0.3", features = ["parsing"] }
 ```
 
 The default feature set is empty. Add only the families required by the
@@ -1037,12 +1038,16 @@ a type mismatch. Wire decoding has distinct diagnostic boundaries:
 
 | Entry point | Diagnostic behavior |
 | --- | --- |
-| Bounded JSON decode helpers | Target-deserialization failures become `ValueWireDecodeError::InvalidJson`, containing only the Serde category and location. Target failures through the unique-key intermediate tree have no source coordinates and report zero for line and column. |
-| Full envelope (`WireEnvelopeOwned::Deserialize` through `ValueWireV1Seed`) | Envelope decoding failures are replaced at this crate boundary with a fixed diagnostic; unsupported versions report only the constrained version number. |
-| Payload `Deserialize` / `ValueWirePayloadV1Seed` | Preserves the supplied deserializer's error semantics; diagnostics may contain input-derived text. |
+| `ValueWireV1::decode_json_slice*` bounded helpers | Validate complete JSON, unique keys, and resource limits before version dispatch. Unsupported `u8` versions return `ValueWireDecodeError::UnsupportedVersion`; syntax and target failures use safe categories and metadata. Target failures through the unique-key tree have no source coordinates and report line and column as zero. |
+| `ValueWireV1Seed` and named-wrapper Serde deserialization | Use the generic streaming envelope contract. Malformed envelope diagnostics are replaced with a fixed message; callers do not receive the bounded helper's structured version-dispatch guarantee. |
+| `ValueWirePayloadV1Seed` | Decodes only the unversioned payload and preserves the supplied deserializer's error semantics, which may include input-derived text. |
+| Serde serialization of `ValueWireV1` / `ValueWirePayloadV1` | Serializes explicit DTOs; runtime containers require an explicit DTO conversion first. |
 | Outer decoder, protocol wrapper, or reader/writer I/O | Outside the envelope replacement guarantee; follows that layer's diagnostic behavior and application logging policy. |
 
-Resource budgets do not sanitize diagnostics. For values containing string maps
+`Value` and `MultiValues` do not implement Serde directly. Convert them to
+`ValueWireV1` or `ValueWirePayloadV1` for typed Wire output. For natural
+`serde_json::Value` projection, enable `natural-json` or both `converter` and
+`json`. Resource budgets do not sanitize diagnostics. For values containing string maps
 or JSON objects, use the explicit `redact` view when the application has
 sensitive fields; it is not a sanitizer for arbitrary errors, and ordinary
 `Debug` formatting is not implicitly redacted.

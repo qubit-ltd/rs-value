@@ -61,6 +61,19 @@
 //!   silently changing JSON identity. Natural JSON projection performs the
 //!   range check while retaining an accepted original `Number`, so a successful
 //!   projection does not imply that Wire V1 accepts that number.
+//! - Runtime containers such as [`Value`], [`MultiValues`], and
+//!   [`ValueContainer`] do not implement Serde directly. Convert them to
+//!   [`ValueWireV1`] for a versioned document or [`ValueWirePayloadV1`] for an
+//!   embedded payload. For a natural `serde_json::Value` projection, enable
+//!   `natural-json` or both `converter` and `json`.
+//! - Use the bounded JSON decode helpers on [`ValueWireV1`] for standalone
+//!   input: they check the complete document and resource limits before
+//!   dispatching the version, and report a supported-width future version as
+//!   `UnsupportedVersion`. [`ValueWireV1Seed`] and
+//!   [`ValueWirePayloadV1Seed`] serve generic Serde decoders; the envelope seed
+//!   keeps fixed safe diagnostics, while the unversioned payload seed preserves
+//!   the supplied deserializer's errors. Named wrappers have their own Serde
+//!   implementations and do not inherit the bounded JSON version guarantee.
 //!
 //! # Usage Examples
 //!

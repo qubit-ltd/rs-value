@@ -259,7 +259,7 @@ collection shape uses an array of payloads under that same tag.
 | `Int128` / `int128`, `UInt128` / `uint128`, `BigInteger` / `biginteger` | Canonical base-10 integer text inside a JSON string; no plus sign, redundant leading zeroes, or negative zero. Native-width values must also fit their range. | `"123"` |
 | `BigDecimal` / `bigdecimal` | Strict object; `coefficient` is a canonical base-10 integer string, `scale` is an `i64`, and the value is coefficient × 10^(-scale). `abs(scale) ≤ 150000`. | `{"coefficient":"1234500","scale":4}` means `123.4500`. |
 | `Duration` / `duration` | Strict object with `secs: u64` and `nanos < 1000000000`. | `{"secs":1,"nanos":2}` |
-| `Date` / `date` | `time` `%F` canonical output, checked by formatting the parsed date again; no additional range restriction. | `"2026-07-14"` |
+| `Date` / `date` | Canonical `[year]-[month]-[day]` output from `time`, checked by formatting the parsed date again. | `"2026-07-14"` |
 | `Time` / `time` | `HH:mm:ss`; nonzero fractions use exactly 3, 6, or 9 digits according to nanosecond precision. | `"01:02:03.120"` |
 | `DateTime` / `datetime` | Full calendar year, `T`, then the `Time` form; no timezone. The available year range follows the enabled `time` date domain. | `"2026-07-14T01:02:03.120"` |
 | `Instant` / `instant` | UTC, four-digit year `0000..9999`, uppercase `Z`; fractions use the same 3/6/9 digit rule. | `"2026-07-14T01:02:03.120Z"` |
@@ -280,6 +280,7 @@ The decimal payload preserves its coefficient and scale representation.
 `BigDecimal` identity/hash normalization of trailing zeroes does not rewrite
 the Wire payload.
 
+<a id="temporal-v1-compatibility-and-migration"></a>
 ### Temporal V1 compatibility and migration
 
 Time, DateTime, and Instant writes use a stable fractional rule: omit the
@@ -292,9 +293,10 @@ before parsing because the runtime cannot represent them without normalization.
 Instant input must use a four-digit year and uppercase `Z`; offsets and
 out-of-range UTC years return decode errors.
 
-Date and DateTime use the current `time` crate date domain, including its
-expanded year spelling when `time/large-dates` is enabled. They do not widen
-that domain implicitly. Natural JSON is a presentation projection and can
+Date and DateTime use the current `time` crate date domain: years -9999 through
+9999 by default, or -999999 through 999999 when `time/large-dates` is enabled.
+The `[year]-[month]-[day]` form preserves the crate's signed and expanded year
+spelling. They do not widen that domain implicitly. Natural JSON is a presentation projection and can
 format the complete year domain supported by the current runtime; its
 date-time separator remains a space and Instant retains the ` UTC` suffix.
 
@@ -484,12 +486,16 @@ Wire decoding has distinct diagnostic boundaries:
 
 | Entry point | Diagnostic behavior |
 | --- | --- |
-| Bounded JSON decode helpers | Target-deserialization failures become `ValueWireDecodeError::InvalidJson`, containing only the Serde category and location. Target failures through the unique-key intermediate tree have no source coordinates and report zero for line and column. |
-| Full envelope (`WireEnvelopeOwned::Deserialize` through `ValueWireV1Seed`) | Envelope decoding failures are replaced at this crate boundary with a fixed diagnostic; unsupported versions report only the constrained version number. |
-| Payload `Deserialize` / `ValueWirePayloadV1Seed` | Preserves the supplied deserializer's error semantics; diagnostics may contain input-derived text. |
+| `ValueWireV1::decode_json_slice*` bounded helpers | Validate complete JSON, unique keys, and resource limits before version dispatch. Unsupported `u8` versions return `ValueWireDecodeError::UnsupportedVersion`; syntax and target failures use safe categories and metadata. Target failures through the unique-key tree have no source coordinates and report line and column as zero. |
+| `ValueWireV1Seed` and named-wrapper Serde deserialization | Use the generic streaming envelope contract. Malformed envelope diagnostics are replaced with a fixed message; the bounded helper's structured version-dispatch guarantee does not apply. |
+| `ValueWirePayloadV1Seed` | Decodes only the unversioned payload and preserves the supplied deserializer's error semantics, which may include input-derived text. |
+| Serde serialization of `ValueWireV1` / `ValueWirePayloadV1` | Serializes explicit DTOs; runtime containers require an explicit DTO conversion first. |
 | Outer decoder, protocol wrapper, or reader/writer I/O | Outside the envelope replacement guarantee; follows that layer's diagnostic behavior and application logging policy. |
 
-Resource budgets constrain input and decoded work independently of diagnostic
+`Value` and `MultiValues` do not implement Serde directly. Convert them to
+`ValueWireV1` or `ValueWirePayloadV1` for typed Wire output. For natural
+`serde_json::Value` projection, enable `natural-json` or both `converter` and
+`json`. Resource budgets constrain input and decoded work independently of diagnostic
 sanitization; the `redact` feature creates policy-aware views of values and is
 not a sanitizer for arbitrary errors. Ordinary `Debug` formatting is not
 implicitly redacted. Both `ValueError` and Wire

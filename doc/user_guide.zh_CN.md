@@ -130,7 +130,7 @@ assert_eq!(decoded, instant);
 
 从 Chrono 迁移时，Rust 类型对应关系是：`NaiveDate` 改用 `time::Date`，`NaiveTime` 改用
 `time::Time`，`NaiveDateTime` 改用 `time::PrimitiveDateTime`，`DateTime<Utc>` 改用
-`time::UtcDateTime`。应用代码需要这些类型时，启用 `time` feature，并将 `time` 声明为直接依赖。
+`time::UtcDateTime`。将旧的 `chrono` feature 替换为 `time`；应用代码需要这些类型时，也将 `time` 声明为直接依赖。迁移已存 temporal 值时，请先按[历史 reader 迁移步骤](design.zh_CN.md#temporal-v1-compatibility-and-migration)处理，再替换源数据。
 
 要运行本手册中的全部示例，请添加以下依赖。实战场景本身只需要启用 `converter` 的
 `qubit-value` 和 `qubit-datatype`；其余 crate 用于 Wire 与嵌入文档章节。
@@ -146,6 +146,7 @@ qubit-json = "0.12"
 qubit-redact = { version = "0.10", default-features = false }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
+time = { version = "^0.3", features = ["parsing"] }
 ```
 
 默认 feature 集为空。根据应用需要添加类型族：
@@ -909,12 +910,15 @@ assert_eq!(json.to_string(), r#"{"host":"localhost"}"#);
 
 | 入口 | 诊断行为 |
 | --- | --- |
-| 有界 JSON decode helper | 目标反序列化失败会映射为只含 Serde 类别和位置元数据的 `ValueWireDecodeError::InvalidJson`。通过唯一键中间树发生的目标类型错误没有源码坐标，line 和 column 为零。 |
-| 完整 envelope（`ValueWireV1Seed` 使用的 `WireEnvelopeOwned::Deserialize`） | envelope 解码失败会在本 crate 边界替换为固定诊断；不支持的版本只报告受约束的版本号。 |
-| payload `Deserialize` / `ValueWirePayloadV1Seed` | 保留所提供 deserializer 的错误语义；诊断可能包含由输入派生的文本。 |
+| `ValueWireV1::decode_json_slice*` 有界 helper | 在版本分派前检查完整 JSON、唯一键和资源限额。不支持的 `u8` 版本返回 `ValueWireDecodeError::UnsupportedVersion`；语法和目标错误使用安全类别及元数据。唯一键中间树发现的目标错误没有源码位置，行列为零。 |
+| `ValueWireV1Seed` 与具名包装的 Serde 反序列化 | 使用通用流式 envelope 契约。畸形 envelope 诊断会替换为固定消息；调用方不获得有界 helper 的结构化版本分派保证。 |
+| `ValueWirePayloadV1Seed` | 只解码不带版本的 payload，并保留所提供 deserializer 的错误语义，可能包含输入派生文本。 |
+| `ValueWireV1` / `ValueWirePayloadV1` 的 Serde 序列化 | 序列化显式 DTO；运行时容器须先显式转换为 DTO。 |
 | 外层 decoder、协议包装或 reader/writer I/O | 不在 envelope 替换保证范围内；遵循各自层的诊断行为和应用日志策略。 |
 
-资源预算不会净化诊断。如果诊断输出包含字符串 map 或 JSON object，并且应用有敏感字段，应使用显式的
+`Value` 和 `MultiValues` 不直接实现 Serde。需要带类型的 Wire 输出时，先将其转换为
+`ValueWireV1` 或 `ValueWirePayloadV1`。需要自然 `serde_json::Value` 投影时，启用
+`natural-json`，或同时启用 `converter` 和 `json`。资源预算不会净化诊断。如果诊断输出包含字符串 map 或 JSON object，并且应用有敏感字段，应使用显式的
 `redact` 视图；普通 `Debug` 格式化不会自动脱敏。`redact` 视图处理的是值，不是任意错误。
 
 `ValueWireDecodeError::InvalidJson` 携带 `ValueWireJsonError`，只暴露 Serde 类别和行列元数据，
