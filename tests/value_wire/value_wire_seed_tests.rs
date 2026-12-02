@@ -35,13 +35,14 @@ use serde::de::SeqAccess;
 use serde::de::VariantAccess;
 use serde::de::Visitor;
 use serde::forward_to_deserialize_any;
-use serde_json::Deserializer;
+use serde_json::Deserializer as JsonDeserializer;
+use serde_json::from_str;
 use serde_json::json;
 
 #[test]
 fn test_value_wire_payload_v1_seed_decodes_scalar_shape() {
     let input = r#"{"scalar":{"int32":7}}"#;
-    let mut deserializer = Deserializer::from_str(input);
+    let mut deserializer = JsonDeserializer::from_str(input);
     let payload = ValueWirePayloadV1Seed
         .deserialize(&mut deserializer)
         .expect("the valid scalar V1 payload should decode");
@@ -52,7 +53,7 @@ fn test_value_wire_payload_v1_seed_decodes_scalar_shape() {
 #[test]
 fn test_value_wire_payload_v1_seed_decodes_collection_shape() {
     let input = r#"{"collection":{"int32":[7,8]}}"#;
-    let mut deserializer = Deserializer::from_str(input);
+    let mut deserializer = JsonDeserializer::from_str(input);
     let payload = ValueWirePayloadV1Seed::new()
         .deserialize(&mut deserializer)
         .expect("the valid collection V1 payload should decode");
@@ -63,7 +64,7 @@ fn test_value_wire_payload_v1_seed_decodes_collection_shape() {
 #[test]
 fn test_value_wire_payload_v1_seed_rejects_an_unknown_shape_tag() {
     let input = r#"{"unknown":{"int32":7}}"#;
-    let mut deserializer = Deserializer::from_str(input);
+    let mut deserializer = JsonDeserializer::from_str(input);
 
     let error = ValueWirePayloadV1Seed::new()
         .deserialize(&mut deserializer)
@@ -78,7 +79,7 @@ fn test_value_wire_payload_v1_seed_rejects_an_unknown_shape_tag() {
 #[test]
 fn test_value_wire_v1_seed_preserves_the_golden_envelope() {
     let input = r#"{"version":1,"value":{"scalar":{"string":"ready"}}}"#;
-    let mut deserializer = Deserializer::from_str(input);
+    let mut deserializer = JsonDeserializer::from_str(input);
 
     let wire = ValueWireV1Seed
         .deserialize(&mut deserializer)
@@ -90,7 +91,7 @@ fn test_value_wire_v1_seed_preserves_the_golden_envelope() {
 #[test]
 fn test_value_wire_v1_seed_rejects_an_unsupported_version_precisely() {
     let input = r#"{"version":2,"value":{"scalar":{"int32":7}}}"#;
-    let mut deserializer = Deserializer::from_str(input);
+    let mut deserializer = JsonDeserializer::from_str(input);
 
     let error = ValueWireV1Seed::new()
         .deserialize(&mut deserializer)
@@ -110,7 +111,7 @@ fn test_generic_wire_entry_points_keep_unsupported_version_diagnostics_safe() {
     let collection = format!(r#"{{"version":2,"value":{{"collection":{{"string":["{collection_secret}"]}}}}}}"#);
 
     for input in [&scalar, &collection] {
-        let mut deserializer = Deserializer::from_str(input);
+        let mut deserializer = JsonDeserializer::from_str(input);
         let error = ValueWireV1Seed
             .deserialize(&mut deserializer)
             .expect_err("the generic seed must reject unsupported versions");
@@ -121,13 +122,13 @@ fn test_generic_wire_entry_points_keep_unsupported_version_diagnostics_safe() {
     }
 
     let named_scalar = format!(r#"{{"name":"secret","value":{scalar}}}"#);
-    let error = serde_json::from_str::<NamedValue>(&named_scalar)
+    let error = from_str::<NamedValue>(&named_scalar)
         .expect_err("direct named scalar deserialization must reject unsupported versions");
     assert!(!error.to_string().contains(scalar_secret));
     assert!(!format!("{error:?}").contains(scalar_secret));
 
     let named_collection = format!(r#"{{"name":"secrets","value":{collection}}}"#);
-    let error = serde_json::from_str::<NamedMultiValues>(&named_collection)
+    let error = from_str::<NamedMultiValues>(&named_collection)
         .expect_err("direct named collection deserialization must reject unsupported versions");
     assert!(!error.to_string().contains(collection_secret));
     assert!(!format!("{error:?}").contains(collection_secret));
@@ -139,7 +140,7 @@ fn test_wire_v1_seed_accepts_both_envelope_field_orders() {
         r#"{"version":1,"value":{"scalar":{"int32":7}}}"#,
         r#"{"value":{"scalar":{"int32":7}},"version":1}"#,
     ] {
-        let mut deserializer = Deserializer::from_str(input);
+        let mut deserializer = JsonDeserializer::from_str(input);
         let wire = ValueWireV1Seed
             .deserialize(&mut deserializer)
             .expect("V1 seed must accept either map field order");
@@ -151,7 +152,7 @@ fn test_wire_v1_seed_accepts_both_envelope_field_orders() {
 fn test_value_wire_v1_seed_does_not_disclose_invalid_payload_fields() {
     let secret = "wire-secret-marker-7fc3";
     let input = format!(r#"{{"version":1,"value":{{"scalar":{{"{secret}":"{secret}"}}}}}}"#);
-    let mut deserializer = Deserializer::from_str(&input);
+    let mut deserializer = JsonDeserializer::from_str(&input);
 
     let error = ValueWireV1Seed::new()
         .deserialize(&mut deserializer)

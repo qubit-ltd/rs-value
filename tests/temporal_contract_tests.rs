@@ -12,11 +12,15 @@
 use qubit_datatype::ConversionLimits;
 #[cfg(all(feature = "converter", feature = "json"))]
 use qubit_datatype::ConversionOperationLimits;
+#[cfg(all(feature = "converter", feature = "json"))]
+use qubit_datatype::ConversionPolicy;
 use qubit_value::MultiValues;
 use qubit_value::NamedMultiValues;
 use qubit_value::NamedValue;
 use qubit_value::Value;
 use qubit_value::ValueContainer;
+#[cfg(all(feature = "converter", feature = "json"))]
+use qubit_value::ValueError as ValueProjectionError;
 use qubit_value::ValueWirePayloadRefV1;
 use qubit_value::ValueWirePayloadV1;
 #[cfg(feature = "json")]
@@ -28,7 +32,18 @@ use qubit_value::ValueWireV1Seed;
 #[cfg(feature = "json")]
 use serde::de::DeserializeSeed;
 #[cfg(feature = "json")]
+use serde_json::Deserializer as JsonDeserializer;
+#[cfg(feature = "json")]
+use serde_json::Value as JsonValue;
+use serde_json::from_slice;
+#[cfg(feature = "json")]
+use serde_json::from_str;
+#[cfg(feature = "json")]
 use serde_json::json;
+#[cfg(feature = "json")]
+use serde_json::to_string;
+use serde_json::to_value;
+use serde_json::to_vec;
 use time::Date;
 use time::Month;
 use time::PrimitiveDateTime;
@@ -75,8 +90,8 @@ fn test_wire_rejects_fractional_zero_and_accepts_canonical_seconds() {
                     assert!(ValueWireV1::decode_json_slice(good.as_bytes()).is_ok(), "{good}");
                     assert!(ValueWireV1::decode_json_slice(bad.as_bytes()).is_err(), "{bad}");
                 } else {
-                    let mut good_de = serde_json::Deserializer::from_str(&good);
-                    let mut bad_de = serde_json::Deserializer::from_str(&bad);
+                    let mut good_de = JsonDeserializer::from_str(&good);
+                    let mut bad_de = JsonDeserializer::from_str(&bad);
                     assert!(
                         ValueWirePayloadV1Seed::new().deserialize(&mut good_de).is_ok(),
                         "{good}"
@@ -87,8 +102,8 @@ fn test_wire_rejects_fractional_zero_and_accepts_canonical_seconds() {
         }
         let wire = format!(r#"{{"version":1,"value":{{"scalar":{{"{tag}":"{canonical}"}}}}}}"#);
         let wire_bad = format!(r#"{{"version":1,"value":{{"scalar":{{"{tag}":"{noncanonical}"}}}}}}"#);
-        let mut good_de = serde_json::Deserializer::from_str(&wire);
-        let mut bad_de = serde_json::Deserializer::from_str(&wire_bad);
+        let mut good_de = JsonDeserializer::from_str(&wire);
+        let mut bad_de = JsonDeserializer::from_str(&wire_bad);
         assert!(ValueWireV1Seed::new().deserialize(&mut good_de).is_ok(), "{wire}");
         assert!(ValueWireV1Seed::new().deserialize(&mut bad_de).is_err(), "{wire_bad}");
         let named_scalar =
@@ -96,11 +111,11 @@ fn test_wire_rejects_fractional_zero_and_accepts_canonical_seconds() {
         let named_scalar_bad =
             format!(r#"{{"name":"clock","value":{{"version":1,"value":{{"scalar":{{"{tag}":"{noncanonical}"}}}}}}}}"#);
         assert!(
-            serde_json::from_str::<NamedValue>(&named_scalar).is_ok(),
+            from_str::<NamedValue>(&named_scalar).is_ok(),
             "{named_scalar}"
         );
         assert!(
-            serde_json::from_str::<NamedValue>(&named_scalar_bad).is_err(),
+            from_str::<NamedValue>(&named_scalar_bad).is_err(),
             "{named_scalar_bad}"
         );
         let named_collection = format!(
@@ -110,11 +125,11 @@ fn test_wire_rejects_fractional_zero_and_accepts_canonical_seconds() {
             r#"{{"name":"clocks","value":{{"version":1,"value":{{"collection":{{"{tag}":["{noncanonical}"]}}}}}}}}"#
         );
         assert!(
-            serde_json::from_str::<NamedMultiValues>(&named_collection).is_ok(),
+            from_str::<NamedMultiValues>(&named_collection).is_ok(),
             "{named_collection}"
         );
         assert!(
-            serde_json::from_str::<NamedMultiValues>(&named_collection_bad).is_err(),
+            from_str::<NamedMultiValues>(&named_collection_bad).is_err(),
             "{named_collection_bad}"
         );
     }
@@ -138,7 +153,7 @@ fn test_wire_rejects_fractional_zero_and_accepts_canonical_seconds() {
         ),
     ] {
         let wire = ValueWireV1::try_from(container).expect("temporal value has a V1 representation");
-        let encoded = serde_json::to_string(&wire).expect("direct Serde serialization succeeds");
+        let encoded = to_string(&wire).expect("direct Serde serialization succeeds");
         assert!(encoded.contains(expected), "{encoded}");
         assert!(!encoded.contains(".0"), "{encoded}");
     }
@@ -170,22 +185,22 @@ fn test_wire_reads_historical_precision_and_rewrites_canonically() {
         let canonical = format!(r#"{{"version":1,"value":{{"scalar":{{"{tag}":"{canonical}"}}}}}}"#);
         let decoded = ValueWireV1::decode_json_slice(fixture.as_bytes()).expect("historical V1 fraction should decode");
         assert_eq!(
-            serde_json::to_value(decoded).unwrap(),
-            serde_json::from_str::<serde_json::Value>(&canonical).unwrap()
+            to_value(decoded).unwrap(),
+            from_str::<JsonValue>(&canonical).unwrap()
         );
     }
 
     let short = br#"{"version":1,"value":{"scalar":{"time":"01:02:03.12"}}}"#;
     let decoded = ValueWireV1::decode_json_slice(short).expect("the baseline short form remains readable");
     assert_eq!(
-        serde_json::to_value(decoded).unwrap(),
+        to_value(decoded).unwrap(),
         json!({"version":1,"value":{"scalar":{"time":"01:02:03.120"}}})
     );
 
     let short = br#"{"version":1,"value":{"collection":{"time":["01:02:03.12"]}}}"#;
     let decoded = ValueWireV1::decode_json_slice(short).expect("short collection values remain readable");
     assert_eq!(
-        serde_json::to_value(decoded).unwrap(),
+        to_value(decoded).unwrap(),
         json!({"version":1,"value":{"collection":{"time":["01:02:03.120"]}}})
     );
 
@@ -209,7 +224,7 @@ fn test_wire_reads_historical_precision_and_rewrites_canonically() {
     ] {
         let decoded =
             ValueWireV1::decode_json_slice(input.as_bytes()).expect("the baseline short spelling remains readable");
-        let encoded = serde_json::to_string(&decoded).expect("decoded short form should serialize");
+        let encoded = to_string(&decoded).expect("decoded short form should serialize");
         assert!(encoded.contains(canonical), "{encoded}");
     }
 }
@@ -220,7 +235,7 @@ fn test_wire_preserves_supported_year_spellings() {
     for spelling in ["-0001", "0000", "9999"] {
         let input = format!(r#"{{"version":1,"value":{{"scalar":{{"datetime":"{spelling}-01-02T03:04:05"}}}}}}"#,);
         let decoded = ValueWireV1::decode_json_slice(input.as_bytes()).expect("supported year should decode");
-        let encoded = serde_json::to_string(&decoded).expect("supported year should format");
+        let encoded = to_string(&decoded).expect("supported year should format");
         assert!(encoded.contains(&format!("\"datetime\":\"{spelling}-01-02T03:04:05\"")));
     }
 
@@ -233,7 +248,7 @@ fn test_wire_preserves_supported_year_spellings() {
     );
     if expanded_date.is_ok() {
         let decoded = ValueWireV1::decode_json_slice(expanded.as_bytes()).expect("large-dates spelling should decode");
-        assert!(serde_json::to_string(&decoded).unwrap().contains("+10000-01-02"));
+        assert!(to_string(&decoded).unwrap().contains("+10000-01-02"));
     } else {
         assert!(ValueWireV1::decode_json_slice(expanded.as_bytes()).is_err());
     }
@@ -265,9 +280,9 @@ fn test_owned_and_borrowed_wire_writers_use_historical_precision() {
     let borrowed = ValueWireRefV1::try_from(&scalar).expect("valid borrowed temporal scalar");
     let payload = ValueWirePayloadRefV1::try_from(&scalar).expect("valid borrowed temporal payload");
     for encoded in [
-        serde_json::to_value(owned).unwrap(),
-        serde_json::to_value(borrowed).unwrap(),
-        serde_json::to_value(payload).unwrap(),
+        to_value(owned).unwrap(),
+        to_value(borrowed).unwrap(),
+        to_value(payload).unwrap(),
     ] {
         assert!(encoded.to_string().contains("01:02:03.120"), "{encoded}");
     }
@@ -278,19 +293,19 @@ fn test_owned_and_borrowed_wire_writers_use_historical_precision() {
     let payload = ValueWirePayloadV1::try_from(collection.clone()).expect("valid owned payload");
     let payload_ref = ValueWirePayloadRefV1::try_from(&collection).expect("valid borrowed payload");
     for encoded in [
-        serde_json::to_value(owned).unwrap(),
-        serde_json::to_value(borrowed).unwrap(),
-        serde_json::to_value(payload).unwrap(),
-        serde_json::to_value(payload_ref).unwrap(),
+        to_value(owned).unwrap(),
+        to_value(borrowed).unwrap(),
+        to_value(payload).unwrap(),
+        to_value(payload_ref).unwrap(),
     ] {
         assert!(encoded.to_string().contains("01:02:03.120"), "{encoded}");
     }
 
     let named = NamedValue::new("clock", Value::Time(time));
-    let restored: NamedValue = serde_json::from_slice(&serde_json::to_vec(&named).unwrap()).unwrap();
+    let restored: NamedValue = from_slice(&to_vec(&named).unwrap()).unwrap();
     assert_eq!(restored, named);
     let named = NamedMultiValues::new("clocks", MultiValues::Time(vec![time]));
-    let restored: NamedMultiValues = serde_json::from_slice(&serde_json::to_vec(&named).unwrap()).unwrap();
+    let restored: NamedMultiValues = from_slice(&to_vec(&named).unwrap()).unwrap();
     assert_eq!(restored, named);
 
     #[cfg(feature = "json")]
@@ -338,10 +353,10 @@ fn test_instant_wire_rejects_noncanonical_offsets_and_years() {
     assert!(NamedMultiValues::decode_json_slice(named_collection).is_err());
     let direct_named_scalar =
         r#"{"name":"when","value":{"version":1,"value":{"scalar":{"instant":"2026-01-02T01:02:03+01:00"}}}}"#;
-    assert!(serde_json::from_str::<NamedValue>(direct_named_scalar).is_err());
+    assert!(from_str::<NamedValue>(direct_named_scalar).is_err());
     let direct_named_collection =
         r#"{"name":"when","value":{"version":1,"value":{"collection":{"instant":["2026-01-02T01:02:03+01:00"]}}}}"#;
-    assert!(serde_json::from_str::<NamedMultiValues>(direct_named_collection).is_err());
+    assert!(from_str::<NamedMultiValues>(direct_named_collection).is_err());
 }
 
 #[cfg(feature = "json")]
@@ -364,12 +379,12 @@ fn test_instant_wire_rejects_boundary_offset_overflow_without_panicking() {
 #[test]
 fn test_wire_payload_seed_accepts_historical_fraction() {
     let input = r#"{"scalar":{"time":"01:02:03.120"}}"#;
-    let mut deserializer = serde_json::Deserializer::from_str(input);
+    let mut deserializer = JsonDeserializer::from_str(input);
     let decoded = ValueWirePayloadV1Seed::new().deserialize(&mut deserializer);
     assert!(decoded.is_ok(), "historical payload should decode through its seed");
 
     let input = r#"{"version":1,"value":{"scalar":{"time":"01:02:03.12"}}}"#;
-    let mut deserializer = serde_json::Deserializer::from_str(input);
+    let mut deserializer = JsonDeserializer::from_str(input);
     let decoded = ValueWireV1Seed::new().deserialize(&mut deserializer);
     assert!(
         decoded.is_ok(),
@@ -377,14 +392,14 @@ fn test_wire_payload_seed_accepts_historical_fraction() {
     );
 
     let input = r#"{"scalar":{"instant":"0000-01-01T00:00:00+01:00"}}"#;
-    let mut deserializer = serde_json::Deserializer::from_str(input);
+    let mut deserializer = JsonDeserializer::from_str(input);
     let decoded = ValueWirePayloadV1Seed::new().deserialize(&mut deserializer);
     assert!(
         decoded.is_err(),
         "offset crossing the V1 year boundary returns an error"
     );
     let input = r#"{"scalar":{"instant":"2026-01-02T01:02:60Z"}}"#;
-    let mut deserializer = serde_json::Deserializer::from_str(input);
+    let mut deserializer = JsonDeserializer::from_str(input);
     let decoded = ValueWirePayloadV1Seed::new().deserialize(&mut deserializer);
     assert!(decoded.is_err(), "direct seed rejects an unrepresentable leap second");
 }
@@ -433,7 +448,7 @@ fn test_temporal_projection_charges_the_final_rendered_text() {
                 .build();
             assert_eq!(
                 value
-                    .to_json_value_with(&qubit_datatype::ConversionPolicy::default(), &exact)
+                    .to_json_value_with(&ConversionPolicy::default(), &exact)
                     .unwrap(),
                 expected
             );
@@ -446,7 +461,7 @@ fn test_temporal_projection_charges_the_final_rendered_text() {
                 .build();
             assert!(
                 value
-                    .to_json_value_with(&qubit_datatype::ConversionPolicy::default(), &short)
+                    .to_json_value_with(&ConversionPolicy::default(), &short)
                     .is_err()
             );
         }};
@@ -480,9 +495,9 @@ fn test_temporal_projection_charges_the_final_rendered_text() {
         .operation_limits(ConversionOperationLimits::builder().max_output_bytes(23).build())
         .build();
     let error = collection
-        .to_json_value_with(&qubit_datatype::ConversionPolicy::default(), &limits)
+        .to_json_value_with(&ConversionPolicy::default(), &limits)
         .expect_err("the output budget rejects the second temporal item");
-    let qubit_value::ValueError::JsonProjectionLimit { source_index, .. } = error else {
+    let ValueProjectionError::JsonProjectionLimit { source_index, .. } = error else {
         panic!("expected a structured output budget error");
     };
     assert_eq!(source_index, Some(1));
@@ -513,7 +528,7 @@ fn test_natural_projection_accepts_extended_runtime_years() {
     if let Ok(date) = expanded_date {
         let date_container = ValueContainer::Scalar(Value::Date(date));
         let date_wire = ValueWireV1::try_from(date_container).expect("large date has a V1 value");
-        let encoded_date = serde_json::to_string(&date_wire).expect("large date Wire encoding succeeds");
+        let encoded_date = to_string(&date_wire).expect("large date Wire encoding succeeds");
         assert!(encoded_date.contains("+10000-01-02"), "{encoded_date}");
         let decoded_date =
             ValueWireV1::decode_json_slice(encoded_date.as_bytes()).expect("large date Wire decoding succeeds");
@@ -544,7 +559,7 @@ fn test_wire_date_accepts_the_active_date_domain_boundaries() {
     for date in [Date::MIN, Date::MAX] {
         let wire = ValueWireV1::try_from(ValueContainer::Scalar(Value::Date(date)))
             .expect("runtime date boundary has a V1 representation");
-        let encoded = serde_json::to_string(&wire).expect("date boundary encodes");
+        let encoded = to_string(&wire).expect("date boundary encodes");
         let decoded = ValueWireV1::decode_json_slice(encoded.as_bytes()).expect("active date-domain boundary decodes");
         assert_eq!(decoded, wire, "{encoded}");
     }
