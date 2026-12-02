@@ -117,11 +117,7 @@ where
 }
 
 /// Checks that owned and borrowed envelope vectors and writers retain bytes.
-fn assert_owned_borrowed_wire_bytes(
-    owned: &ValueWireV1,
-    borrowed: &ValueWireRefV1<'_>,
-    expected: &[u8],
-) {
+fn assert_owned_borrowed_wire_bytes(owned: &ValueWireV1, borrowed: &ValueWireRefV1<'_>, expected: &[u8]) {
     assert_eq!(owned.to_json_vec().unwrap(), expected);
     assert_eq!(borrowed.to_json_vec().unwrap(), expected);
     let mut owned_output = Vec::new();
@@ -655,14 +651,14 @@ fn test_wire_bytes_preserve_big_decimal_representation_across_shapes() {
     let two_wire = ValueWireV1::try_from(two_values.clone()).unwrap();
     let one_bytes = one_wire.to_json_vec().unwrap();
     let two_bytes = two_wire.to_json_vec().unwrap();
-    assert_eq!(
-        one_bytes,
-        br#"{"version":1,"value":{"collection":{"bigdecimal":[{"coefficient":"10","scale":1}]}}}"#
-    );
-    assert_eq!(
-        two_bytes,
-        br#"{"version":1,"value":{"collection":{"bigdecimal":[{"coefficient":"100","scale":2}]}}}"#
-    );
+    let one_expected =
+        br#"{"version":1,"value":{"collection":{"bigdecimal":[{"coefficient":"10","scale":1}]}}}"#;
+    let two_expected =
+        br#"{"version":1,"value":{"collection":{"bigdecimal":[{"coefficient":"100","scale":2}]}}}"#;
+    assert_eq!(one_bytes, one_expected);
+    assert_eq!(two_bytes, two_expected);
+    assert_owned_borrowed_wire_bytes(&one_wire, &one_borrowed, one_expected);
+    assert_owned_borrowed_wire_bytes(&two_wire, &two_borrowed, two_expected);
 }
 
 #[test]
