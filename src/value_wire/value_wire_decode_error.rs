@@ -111,7 +111,7 @@ impl ValueWireDecodeError {
     ///
     /// An invalid-JSON error that retains diagnostics without input contents.
     #[inline]
-    fn deserialize(category: Category, line: usize, column: usize) -> Self {
+    pub(super) fn deserialize(category: Category, line: usize, column: usize) -> Self {
         Self::InvalidJson(ValueWireJsonError::new(category, line, column))
     }
 }

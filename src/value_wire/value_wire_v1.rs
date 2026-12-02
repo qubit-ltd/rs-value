@@ -58,6 +58,14 @@ use crate::ValueContainer;
 /// [`crate::ValueWireV1Seed`], which lets a bounded decoder control the
 /// complete input and structure.
 ///
+/// The bounded JSON helpers validate the complete unique-key JSON document,
+/// resource limits, and the exact `version`/`value` envelope before
+/// dispatching its `u8` version. A well-formed envelope with another version
+/// returns `ValueWireDecodeError::UnsupportedVersion` without interpreting
+/// its payload shape. The generic Serde seed retains its streaming visitor and
+/// fixed safe diagnostics; it does not promise this JSON-specific dispatch
+/// order or structured error category.
+///
 /// # Examples
 ///
 /// ```

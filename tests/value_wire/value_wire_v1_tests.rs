@@ -192,13 +192,17 @@ fn test_value_wire_v1_rejects_oversized_input_before_parsing() {
 
 #[test]
 fn test_value_wire_v1_reports_malformed_bounded_input_as_syntax() {
-    let input = b"not JSON";
+    let input = b"{\n  \"version\": 2,\n  \"value\": ???\n}";
     let limits = JsonDecodeLimits::builder().max_input_bytes(input.len()).build();
 
     let error =
         ValueWireV1::decode_json_slice_with_limits(input, limits).expect_err("malformed bounded input must fail");
 
-    assert!(matches!(error, ValueWireDecodeError::Syntax(_)));
+    let ValueWireDecodeError::Syntax(source) = error else {
+        panic!("malformed JSON must fail before version dispatch");
+    };
+    assert_eq!(source.line(), 3);
+    assert!(source.column() > 0);
 }
 
 #[test]
@@ -206,10 +210,12 @@ fn test_value_wire_v1_reports_typed_mismatch_as_invalid_json() {
     let error =
         ValueWireV1::decode_json_slice(br#"{"version":1,"value":false}"#).expect_err("a boolean is not a V1 payload");
 
-    assert!(
-        matches!(error, ValueWireDecodeError::InvalidJson(_)),
-        "valid JSON with an invalid V1 DTO must be a typed decode error: {error:?}"
-    );
+    let ValueWireDecodeError::InvalidJson(metadata) = error else {
+        panic!("valid JSON with an invalid V1 DTO must be a typed decode error");
+    };
+    assert_eq!(metadata.classify(), serde_json::error::Category::Data);
+    assert_eq!((metadata.line(), metadata.column()), (0, 0));
+    assert!(!metadata.to_string().contains("false"));
 }
 
 #[test]
@@ -260,6 +266,113 @@ fn test_bounded_decode_reports_unsupported_version() {
         error,
         ValueWireDecodeError::UnsupportedVersion { expected: 1, actual: 2 }
     ));
+}
+
+#[test]
+fn test_bounded_decode_dispatches_after_reading_either_envelope_field_order() {
+    for input in [
+        br#"{"version":2,"value":{"scalar":{"int32":1}}}"#.as_slice(),
+        br#"{"value":{"scalar":{"int32":1}},"version":2}"#.as_slice(),
+    ] {
+        let error = ValueWireV1::decode_json_slice(input).expect_err("version two must be rejected");
+        assert!(matches!(
+            error,
+            ValueWireDecodeError::UnsupportedVersion { expected: 1, actual: 2 }
+        ));
+
+        let limits = JsonDecodeLimits::builder().max_input_bytes(input.len()).build();
+        let error = ValueWireV1::decode_json_slice_with_limits(input, limits)
+            .expect_err("explicitly limited decode must dispatch either field order");
+        assert!(matches!(
+            error,
+            ValueWireDecodeError::UnsupportedVersion { expected: 1, actual: 2 }
+        ));
+    }
+}
+
+#[test]
+fn test_bounded_decode_checks_all_json_before_unsupported_version_dispatch() {
+    let duplicate_keys = [
+        br#"{"version":2,"value":{"scalar":{"int32":1}},"version":2}"#.as_slice(),
+        br#"{"version":2,"value":{"scalar":{"int32":1}},"v\u0065rsion":2}"#.as_slice(),
+        br#"{"version":2,"value":{"unknown":{"key":1,"key":2}}}"#.as_slice(),
+        br#"{"version":2,"value":{"unknown":{"key":1,"\u006bey":2}}}"#.as_slice(),
+    ];
+    for input in duplicate_keys {
+        let error = ValueWireV1::decode_json_slice(input).expect_err("duplicate object keys must fail");
+        assert!(matches!(error, ValueWireDecodeError::InvalidJson(_)));
+    }
+
+    let invalid_utf8 = b"{\"version\":2,\"value\":\xff}";
+    let error = ValueWireV1::decode_json_slice(invalid_utf8).expect_err("invalid UTF-8 must fail");
+    let ValueWireDecodeError::InvalidJson(metadata) = error else {
+        panic!("invalid UTF-8 must be a safe data error before dispatch");
+    };
+    assert_eq!(metadata.classify(), serde_json::error::Category::Data);
+    assert_eq!((metadata.line(), metadata.column()), (0, 0));
+
+    for input in [
+        br#"{"version":2,"value":{"scalar":{"int32":1}}} trailing"#.as_slice(),
+        br#"{"version":2,"value":{"scalar":{"int32":1}}"#.as_slice(),
+    ] {
+        let error = ValueWireV1::decode_json_slice(input).expect_err("trailing and truncated JSON must fail");
+        let ValueWireDecodeError::Syntax(source) = error else {
+            panic!("trailing or truncated JSON must fail before version dispatch");
+        };
+        assert!(source.line() > 0);
+        assert!(source.column() > 0);
+    }
+
+    let input = br#"{"version":2,"value":{"unknown":true}}"#;
+    let limits = JsonDecodeLimits::builder().max_input_bytes(input.len() - 1).build();
+    let error = ValueWireV1::decode_json_slice_with_limits(input, limits)
+        .expect_err("input budget must precede unsupported-version dispatch");
+    assert!(matches!(
+        error,
+        ValueWireDecodeError::Budget(
+            BudgetError::LimitExceeded { resource: JsonResource::InputBytes, .. }
+                | BudgetError::Insufficient { resource: JsonResource::InputBytes, .. }
+        )
+    ));
+
+    let limits = JsonDecodeLimits::builder().max_nodes(1).build();
+    let error = ValueWireV1::decode_json_slice_with_limits(input, limits)
+        .expect_err("structure budget must precede unsupported-version dispatch");
+    assert!(matches!(
+        error,
+        ValueWireDecodeError::Budget(
+            BudgetError::LimitExceeded { resource: JsonResource::Nodes, .. }
+                | BudgetError::Insufficient { resource: JsonResource::Nodes, .. }
+        )
+    ));
+}
+
+#[test]
+fn test_bounded_decode_dispatches_unknown_v2_payload_shape() {
+    let input = br#"{"version":2,"value":{"v2":true}}"#;
+    let error = ValueWireV1::decode_json_slice(input).expect_err("future versions do not need a known payload");
+    assert!(matches!(
+        error,
+        ValueWireDecodeError::UnsupportedVersion { expected: 1, actual: 2 }
+    ));
+}
+
+#[test]
+fn test_bounded_decode_keeps_invalid_v1_envelopes_as_data_errors() {
+    for input in [
+        br#"{"version":1,"value":{"unknown":true}}"#.as_slice(),
+        br#"{"version":256,"value":{"scalar":{"int32":1}}}"#.as_slice(),
+        br#"{"version":1.0,"value":{"scalar":{"int32":1}}}"#.as_slice(),
+        br#"{"version":"1","value":{"scalar":{"int32":1}}}"#.as_slice(),
+        br#"{"value":{"scalar":{"int32":1}}}"#.as_slice(),
+        br#"{"version":1,"value":{"scalar":{"int32":1}},"extra":true}"#.as_slice(),
+    ] {
+        let error = ValueWireV1::decode_json_slice(input).expect_err("invalid envelope must be rejected");
+        assert!(
+            matches!(error, ValueWireDecodeError::InvalidJson(_)),
+            "invalid V1 shape and version types remain data errors: {error:?}"
+        );
+    }
 }
 
 #[test]

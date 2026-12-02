@@ -31,6 +31,8 @@ use serde::Deserializer;
 use serde::Serialize;
 use serde::Serializer;
 use serde::de::Error as _;
+#[cfg(feature = "json")]
+use serde_json::error::Category;
 
 use crate::ValueContainer;
 
@@ -149,15 +151,26 @@ pub(crate) fn decode_wire_json_slice_with_session(
     input: &[u8],
     session: JsonDecodeSession,
 ) -> Result<ValueWireV1, ValueWireDecodeError> {
-    let envelope = JsonDecoder::new(session)
-        .decode_unique_utf8::<WireEnvelopeOwned>(input)
+    let mut decoder = JsonDecoder::new(session);
+    let tree = decoder
+        .decode_value_utf8(input)
         .map_err(ValueWireDecodeError::from)?;
-    if envelope.version != VALUE_WIRE_V1_VERSION {
+    let value = tree.as_value();
+    let Some(object) = value.as_object() else {
+        return Err(ValueWireDecodeError::deserialize(Category::Data, 0, 0));
+    };
+    if object.len() != 2 || !object.contains_key("version") || !object.contains_key("value") {
+        return Err(ValueWireDecodeError::deserialize(Category::Data, 0, 0));
+    }
+    let version_node = &object["version"];
+    let version = u8::deserialize(version_node).map_err(ValueWireDecodeError::from)?;
+    if version != VALUE_WIRE_V1_VERSION {
         return Err(ValueWireDecodeError::UnsupportedVersion {
             expected: VALUE_WIRE_V1_VERSION,
-            actual: envelope.version,
+            actual: version,
         });
     }
+    let envelope = WireEnvelopeOwned::deserialize(value).map_err(ValueWireDecodeError::from)?;
     Ok(ValueWireV1::new(ValueWirePayloadV1::from_decoded(
         envelope.value.into(),
     )))

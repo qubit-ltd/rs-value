@@ -103,6 +103,53 @@ fn test_value_wire_v1_seed_rejects_an_unsupported_version_precisely() {
 }
 
 #[test]
+fn test_generic_wire_entry_points_keep_unsupported_version_diagnostics_safe() {
+    let scalar_secret = "wire-scalar-secret-4d9f";
+    let scalar = format!(r#"{{"version":2,"value":{{"scalar":{{"string":"{scalar_secret}"}}}}}}"#);
+    let collection_secret = "wire-collection-secret-98b1";
+    let collection = format!(
+        r#"{{"version":2,"value":{{"collection":{{"string":["{collection_secret}"]}}}}}}"#
+    );
+
+    for input in [&scalar, &collection] {
+        let mut deserializer = Deserializer::from_str(input);
+        let error = ValueWireV1Seed
+            .deserialize(&mut deserializer)
+            .expect_err("the generic seed must reject unsupported versions");
+        assert!(!error.to_string().contains(scalar_secret));
+        assert!(!error.to_string().contains(collection_secret));
+        assert!(!format!("{error:?}").contains(scalar_secret));
+        assert!(!format!("{error:?}").contains(collection_secret));
+    }
+
+    let named_scalar = format!(r#"{{"name":"secret","value":{scalar}}}"#);
+    let error = serde_json::from_str::<NamedValue>(&named_scalar)
+        .expect_err("direct named scalar deserialization must reject unsupported versions");
+    assert!(!error.to_string().contains(scalar_secret));
+    assert!(!format!("{error:?}").contains(scalar_secret));
+
+    let named_collection = format!(r#"{{"name":"secrets","value":{collection}}}"#);
+    let error = serde_json::from_str::<NamedMultiValues>(&named_collection)
+        .expect_err("direct named collection deserialization must reject unsupported versions");
+    assert!(!error.to_string().contains(collection_secret));
+    assert!(!format!("{error:?}").contains(collection_secret));
+}
+
+#[test]
+fn test_wire_v1_seed_accepts_both_envelope_field_orders() {
+    for input in [
+        r#"{"version":1,"value":{"scalar":{"int32":7}}}"#,
+        r#"{"value":{"scalar":{"int32":7}},"version":1}"#,
+    ] {
+        let mut deserializer = Deserializer::from_str(input);
+        let wire = ValueWireV1Seed
+            .deserialize(&mut deserializer)
+            .expect("V1 seed must accept either map field order");
+        assert_eq!(wire.into_container(), ValueContainer::from(7_i32));
+    }
+}
+
+#[test]
 fn test_value_wire_v1_seed_does_not_disclose_invalid_payload_fields() {
     let secret = "wire-secret-marker-7fc3";
     let input = format!(r#"{{"version":1,"value":{{"scalar":{{"{secret}":"{secret}"}}}}}}"#);

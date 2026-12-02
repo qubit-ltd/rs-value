@@ -28,6 +28,13 @@ use super::deserialize_wire;
 /// contain application-defined details that require the application's logging
 /// policy.
 ///
+/// The map visitor accepts `version` and `value` in either order. Formats that
+/// are not human-readable may also represent the envelope as a two-element
+/// sequence in version/value order. This streaming Serde contract preserves
+/// general format compatibility and does not provide the bounded JSON
+/// helper's validate-before-version-dispatch guarantee. The payload seed
+/// decodes only the payload and has no version field.
+///
 /// # Examples
 ///
 /// With the `json` feature, a complete envelope can be decoded through the
