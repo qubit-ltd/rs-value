@@ -267,8 +267,12 @@ V1 是封闭契约，以下各项属于兼容性不变量：
 嵌套的 `scalar`/`collection` shape 和小写类型 tag 都属于 V1 schema。已有 V1 tag、shape 或
 payload 编码不得原地改义或扩展；新增运行时类型或不兼容表示时，必须定义新的 Wire 版本。
 
-字节稳定性只针对受支持 `serde_json` 配置产生的 canonical JSON。其他 Serde 格式可以承载这些
-DTO，但其字节表示不属于 V1 JSON 稳定性契约。
+字节稳定性以固定 Wire 字段、shape、payload 表示及受支持的 `serde_json` 配置为前提；在此条件下，
+仍保证 canonical 字段和 object key 顺序。Rust `Eq` 会归一化符号零和 `BigDecimal` 表示，而 Wire V1
+会保留它们：相等的 `0.0` 与 `-0.0` 分别输出 `0.0` 与 `-0.0`；相等的 `BigDecimal` 值 `1.0` 与
+`1.00` 分别输出 coefficient/scale `10`/`1` 与 `100`/`2`。因此，以 Wire 字节生成的摘要或缓存键
+标识的是表示形式，Rust 判等的值仍可能得到不同结果。其他 Serde 格式可以承载这些 DTO，但其字节
+表示不属于 V1 JSON 稳定性契约。
 
 这条 Instant 规则收紧了编码接受范围：负年份或五位数年份过去可以编码，却无法由 V1 解码。此类
 值仍可作为运行时值存在；跨越 V1 边界前，调用方应将其保留在内存中，或选择应用显式版本化的

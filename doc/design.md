@@ -358,9 +358,16 @@ V1 schema. Existing V1 tags, shapes, or payload encodings must not be
 repurposed or extended in place. A new runtime type or incompatible
 representation requires a new Wire version.
 
-The byte-stability statement applies to canonical JSON emitted with the
-supported `serde_json` configuration. Other Serde formats may carry the DTOs,
-but their byte representation is not part of the V1 JSON stability contract.
+The byte-stability statement applies when the Wire fields, shape, payload
+representation, and supported `serde_json` configuration are fixed. Canonical
+field and object-key ordering remains guaranteed under that condition. Rust
+`Eq` normalizes signed zero and `BigDecimal` representations, while Wire V1
+preserves them: equal `0.0` and `-0.0` emit `0.0` and `-0.0`; equal `BigDecimal`
+values `1.0` and `1.00` emit coefficient/scale `10`/`1` and `100`/`2`.
+Consequently, a digest or cache key made from Wire bytes identifies the
+representation and may differ for Rust-equal values. Other Serde formats may
+carry the DTOs, but their byte representation is not part of the V1 JSON
+stability contract.
 
 This Instant rule tightens encoding acceptance: negative or five-digit years
 could previously be emitted but could not be decoded as V1. Such values remain
