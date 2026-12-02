@@ -46,6 +46,8 @@ use qubit_value::ValueContainer;
 #[cfg(all(feature = "converter", feature = "json"))]
 use qubit_value::ValueError;
 #[cfg(all(feature = "converter", feature = "json"))]
+use serde_json::Map;
+#[cfg(all(feature = "converter", feature = "json"))]
 use serde_json::Number;
 #[cfg(all(feature = "converter", feature = "json"))]
 use serde_json::Value as JsonValue;
@@ -535,10 +537,10 @@ fn test_natural_json_canonicalizes_nested_json_object_keys() {
 #[cfg(all(feature = "converter", feature = "json"))]
 #[test]
 fn test_natural_json_canonicalizes_unicode_object_keys() {
-    let mut nested = serde_json::Map::new();
+    let mut nested = Map::new();
     nested.insert("z".to_owned(), json!(2));
     nested.insert("a".to_owned(), json!(1));
-    let mut object = serde_json::Map::new();
+    let mut object = Map::new();
     object.insert("β".to_owned(), json!(3));
     object.insert("é".to_owned(), json!(2));
     object.insert("a".to_owned(), JsonValue::Object(nested));

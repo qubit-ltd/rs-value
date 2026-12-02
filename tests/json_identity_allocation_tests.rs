@@ -16,7 +16,9 @@ use std::hash::Hash;
 use std::hash::Hasher;
 
 use qubit_value::Value;
+use serde_json::Number;
 use serde_json::Value as JsonValue;
+use serde_json::from_str;
 
 struct CountingAllocator;
 
@@ -86,9 +88,7 @@ fn test_root_leaf_hash_allocation_evidence() {
         ("integer", Value::Json(JsonValue::Number(42.into()))),
         (
             "float",
-            Value::Json(JsonValue::Number(
-                serde_json::Number::from_f64(42.5).expect("finite float"),
-            )),
+            Value::Json(JsonValue::Number(Number::from_f64(42.5).expect("finite float"))),
         ),
         ("string_empty", Value::Json(JsonValue::String(String::new()))),
         (
@@ -112,7 +112,7 @@ fn test_root_leaf_hash_allocation_evidence() {
         eprintln!("json_root/{name}: allocations={} bytes={}", reading.0, reading.1);
         readings.push((*name, reading));
     }
-    let direct_number = serde_json::Number::from(42);
+    let direct_number = Number::from(42);
     let mut direct_hasher = std::collections::hash_map::DefaultHasher::new();
     let direct_reading = allocated_by(|| direct_number.hash(&mut direct_hasher));
     std::hint::black_box(direct_hasher.finish());
@@ -121,8 +121,7 @@ fn test_root_leaf_hash_allocation_evidence() {
         direct_reading.0, direct_reading.1
     );
 
-    let lexical_number: serde_json::Number =
-        serde_json::from_str("12345678901234567890.123456789").expect("valid large JSON number");
+    let lexical_number: Number = from_str("12345678901234567890.123456789").expect("valid large JSON number");
     let lexical_value = Value::Json(JsonValue::Number(lexical_number.clone()));
     let mut direct_lexical_hasher = std::collections::hash_map::DefaultHasher::new();
     let direct_lexical_reading = allocated_by(|| lexical_number.hash(&mut direct_lexical_hasher));

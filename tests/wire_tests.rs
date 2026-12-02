@@ -48,10 +48,15 @@ use serde::Deserializer as SerdeDeserializer;
 use serde::de::DeserializeSeed;
 #[cfg(feature = "json")]
 use serde::de::IntoDeserializer;
+use serde::de::Visitor;
 use serde::de::value::SeqDeserializer;
 use serde::forward_to_deserialize_any;
+use serde_json::Error as JsonError;
+use serde_json::Value as JsonValue;
 #[cfg(feature = "all")]
 use serde_json::from_slice;
+#[cfg(feature = "json")]
+use serde_json::from_value;
 use serde_json::json;
 use serde_json::to_value;
 #[cfg(feature = "time")]
@@ -66,6 +71,8 @@ use time::PrimitiveDateTime;
 use time::Time;
 #[cfg(feature = "time")]
 use time::UtcDateTime;
+#[cfg(feature = "time")]
+use time::macros::format_description;
 #[cfg(feature = "all")]
 use url::Url;
 
@@ -112,7 +119,7 @@ fn test_ron_named_collection_roundtrip() {
 /// Exercises positional records accepted from non-human-readable formats.
 #[test]
 fn test_non_human_readable_named_and_wire_records_accept_exact_sequences() {
-    let named_scalar = serde_json::json!([
+    let named_scalar = json!([
         "port",
         {"version": 1, "value": {"scalar": {"int32": 42}}}
     ]);
@@ -122,7 +129,7 @@ fn test_non_human_readable_named_and_wire_records_accept_exact_sequences() {
     .expect("named scalar sequence should decode");
     assert_eq!(decoded, NamedValue::new("port", Value::Int32(42)));
 
-    let named_values = serde_json::json!([
+    let named_values = json!([
         "ports",
         {"version": 1, "value": {"collection": {"int32": [42, 43]}}}
     ]);
@@ -135,7 +142,7 @@ fn test_non_human_readable_named_and_wire_records_accept_exact_sequences() {
         NamedMultiValues::new("ports", MultiValues::Int32(vec![42, 43]))
     );
 
-    let wire = serde_json::json!([1, {"scalar": {"int32": 7}}]);
+    let wire = json!([1, {"scalar": {"int32": 7}}]);
     let decoded = ValueWireV1Seed
         .deserialize(NonHumanReadableSequence(
             wire.as_array().expect("fixture is an array").clone(),
@@ -148,23 +155,20 @@ fn test_non_human_readable_named_and_wire_records_accept_exact_sequences() {
 #[test]
 fn test_non_human_readable_owned_record_sequences_require_exact_lengths() {
     for input in [
-        serde_json::json!(["port"]),
-        serde_json::json!(["port", {"version": 1, "value": {"scalar": {"int32": 1}}}, true]),
+        json!(["port"]),
+        json!(["port", {"version": 1, "value": {"scalar": {"int32": 1}}}, true]),
     ] {
         let fields = input.as_array().expect("fixture is an array").clone();
         assert!(NamedValue::deserialize(NonHumanReadableSequence(fields)).is_err());
     }
     for input in [
-        serde_json::json!(["ports"]),
-        serde_json::json!(["ports", {"version": 1, "value": {"collection": {"int32": [1]}}}, true]),
+        json!(["ports"]),
+        json!(["ports", {"version": 1, "value": {"collection": {"int32": [1]}}}, true]),
     ] {
         let fields = input.as_array().expect("fixture is an array").clone();
         assert!(NamedMultiValues::deserialize(NonHumanReadableSequence(fields)).is_err());
     }
-    for input in [
-        serde_json::json!([1]),
-        serde_json::json!([1, {"scalar": {"int32": 7}}, true]),
-    ] {
+    for input in [json!([1]), json!([1, {"scalar": {"int32": 7}}, true])] {
         let fields = input.as_array().expect("fixture is an array").clone();
         assert!(ValueWireV1Seed.deserialize(NonHumanReadableSequence(fields)).is_err());
     }
@@ -173,7 +177,7 @@ fn test_non_human_readable_owned_record_sequences_require_exact_lengths() {
 /// Exercises borrowed sequence access used by serde_json value references.
 #[test]
 fn test_non_human_readable_borrowed_named_and_wire_sequences() {
-    let named_scalar = serde_json::json!([
+    let named_scalar = json!([
         "port",
         {"version": 1, "value": {"scalar": {"int32": 42}}}
     ]);
@@ -181,7 +185,7 @@ fn test_non_human_readable_borrowed_named_and_wire_sequences() {
         .expect("borrowed named scalar sequence should decode");
     assert_eq!(decoded, NamedValue::new("port", Value::Int32(42)));
 
-    let named_values = serde_json::json!([
+    let named_values = json!([
         "ports",
         {"version": 1, "value": {"collection": {"int32": [42]}}}
     ]);
@@ -189,7 +193,7 @@ fn test_non_human_readable_borrowed_named_and_wire_sequences() {
         .expect("borrowed named collection sequence should decode");
     assert_eq!(decoded, NamedMultiValues::new("ports", MultiValues::Int32(vec![42])));
 
-    let wire = serde_json::json!([1, {"scalar": {"int32": 7}}]);
+    let wire = json!([1, {"scalar": {"int32": 7}}]);
     let decoded = ValueWireV1Seed
         .deserialize(NonHumanReadableValue(&wire))
         .expect("borrowed wire envelope sequence should decode");
@@ -201,14 +205,14 @@ fn test_non_human_readable_borrowed_named_and_wire_sequences() {
 #[cfg(feature = "json")]
 #[test]
 fn test_owned_wire_records_decode_from_json_values() {
-    let named_scalar: NamedValue = serde_json::from_value(serde_json::json!({
+    let named_scalar: NamedValue = from_value(json!({
         "name": "port",
         "value": {"version": 1, "value": {"scalar": {"int32": 42}}}
     }))
     .expect("named scalar map should decode");
     assert_eq!(named_scalar, NamedValue::new("port", Value::Int32(42)));
 
-    let named_collection: NamedMultiValues = serde_json::from_value(serde_json::json!({
+    let named_collection: NamedMultiValues = from_value(json!({
         "name": "ports",
         "value": {"version": 1, "value": {"collection": {"int32": [42, 43]}}}
     }))
@@ -219,26 +223,26 @@ fn test_owned_wire_records_decode_from_json_values() {
     );
 
     let envelope = ValueWireV1Seed::new()
-        .deserialize(serde_json::json!({"version": 1, "value": {"scalar": {"int32": 7}}}).into_deserializer())
+        .deserialize(json!({"version": 1, "value": {"scalar": {"int32": 7}}}).into_deserializer())
         .expect("V1 envelope map should decode");
     assert_eq!(envelope.container(), &ValueContainer::from(7_i32));
 
     let scalar = ValueWirePayloadV1Seed::new()
-        .deserialize(serde_json::json!({"scalar": {"int32": 7}}).into_deserializer())
+        .deserialize(json!({"scalar": {"int32": 7}}).into_deserializer())
         .expect("unversioned scalar payload should decode");
     assert_eq!(scalar.into_container(), ValueContainer::from(7_i32));
 
     let collection = ValueWirePayloadV1Seed::new()
-        .deserialize(serde_json::json!({"collection": {"int32": [7, 11]}}).into_deserializer())
+        .deserialize(json!({"collection": {"int32": [7, 11]}}).into_deserializer())
         .expect("unversioned collection payload should decode");
     assert_eq!(collection.into_container(), ValueContainer::from(vec![7_i32, 11]));
 }
 
 /// Presents a JSON array as a non-human-readable struct sequence.
-struct NonHumanReadableSequence(Vec<serde_json::Value>);
+struct NonHumanReadableSequence(Vec<JsonValue>);
 
 impl<'de> SerdeDeserializer<'de> for NonHumanReadableSequence {
-    type Error = serde_json::Error;
+    type Error = JsonError;
 
     fn is_human_readable(&self) -> bool {
         false
@@ -246,7 +250,7 @@ impl<'de> SerdeDeserializer<'de> for NonHumanReadableSequence {
 
     fn deserialize_any<V>(self, visitor: V) -> Result<V::Value, Self::Error>
     where
-        V: serde::de::Visitor<'de>,
+        V: Visitor<'de>,
     {
         visitor.visit_seq(SeqDeserializer::<_, Self::Error>::new(self.0.into_iter()))
     }
@@ -259,10 +263,10 @@ impl<'de> SerdeDeserializer<'de> for NonHumanReadableSequence {
 }
 
 /// Marks a borrowed serde_json value as a non-human-readable representation.
-struct NonHumanReadableValue<'de>(&'de serde_json::Value);
+struct NonHumanReadableValue<'de>(&'de JsonValue);
 
 impl<'de> SerdeDeserializer<'de> for NonHumanReadableValue<'de> {
-    type Error = serde_json::Error;
+    type Error = JsonError;
 
     fn is_human_readable(&self) -> bool {
         false
@@ -270,7 +274,7 @@ impl<'de> SerdeDeserializer<'de> for NonHumanReadableValue<'de> {
 
     fn deserialize_any<V>(self, visitor: V) -> Result<V::Value, Self::Error>
     where
-        V: serde::de::Visitor<'de>,
+        V: Visitor<'de>,
     {
         SerdeDeserializer::deserialize_any(self.0, visitor)
     }
@@ -282,7 +286,7 @@ impl<'de> SerdeDeserializer<'de> for NonHumanReadableValue<'de> {
         visitor: V,
     ) -> Result<V::Value, Self::Error>
     where
-        V: serde::de::Visitor<'de>,
+        V: Visitor<'de>,
     {
         SerdeDeserializer::deserialize_struct(self.0, name, fields, visitor)
     }
@@ -568,7 +572,7 @@ fn test_wire_date_collection_reports_first_item_error_before_tail_error() {
     let first_only = r#"{"collection":{"date":["not-a-date"]}}"#;
     let with_tail = r#"{"collection":{"date":["not-a-date",3]}}"#;
     let first_error = collection_payload_error_without_location(first_only);
-    let date_error = Date::parse("not-a-date", &time::macros::format_description!("[year]-[month]-[day]"))
+    let date_error = Date::parse("not-a-date", &format_description!("[year]-[month]-[day]"))
         .expect_err("invalid date text must fail to parse")
         .to_string();
     assert!(first_error.contains(&date_error), "{first_error}");

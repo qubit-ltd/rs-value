@@ -55,6 +55,8 @@ use qubit_value::NamedValue;
 use qubit_value::Value;
 use qubit_value::ValueContainer;
 use qubit_value::ValueError;
+#[cfg(feature = "converter")]
+use qubit_value::ValueMissingReason;
 use qubit_value::ValueWirePayloadV1;
 use qubit_value::ValueWireV1;
 use serde_json::json;
@@ -799,7 +801,7 @@ fn test_value_container_scalar_list_diagnostic_blank_and_unset() {
     let unset = ValueContainer::new_unset_scalar(DataType::String);
     let error = unset.to_list_with::<i32>(&policy, &limits).unwrap_err();
     let missing = error.missing().expect("unset storage is missing");
-    assert_eq!(missing.reason(), qubit_value::ValueMissingReason::UnsetScalar);
+    assert_eq!(missing.reason(), ValueMissingReason::UnsetScalar);
     assert_eq!(missing.source_index(), None);
     assert!(missing.is_defaultable_for_conversion());
 
