@@ -136,8 +136,9 @@ qubit-datatype = { version = "0.16", default-features = false }
 - `NamedValue` 和 `NamedMultiValues` 为运行时值附加 key，不改变值本身的类型语义。
 - `ValueWireV1` 提供带版本的类型保留 JSON 表示，并提供有界的 `to_json_vec()`、
   `to_json_writer()` 入口；定向 `_with_limits` 方法分别接收 `JsonDecodeLimits` 和
-  `JsonEncodeLimits`。解码通过调用方配置的 `JsonDecodeSession` 完成准入；编码通过
-  `JsonEncodeSession` 在线限制结构与输出字节。当接收方必须恢复精确的 `DataType`
+  `JsonEncodeLimits`。独立解码 helper 为每个完整文档创建局部 `JsonDecodeSession`。
+  值嵌入外层协议时，把 Wire seed 传给外层 decoder，由它通过共享 session 为完整文档计费。
+  编码通过 `JsonEncodeSession` 在线限制结构与输出字节。当接收方必须恢复精确的 `DataType`
   和形态时，应使用 Wire V1。
 - 自然 JSON 工具方法生成普通的 `null`、标量、对象和数组；当边界只需要 JSON 语义时使用它。
 - 当前运行时类型词汇包含 25 个 `DataType` 变体。具体的 feature-gated 值需要启用对应

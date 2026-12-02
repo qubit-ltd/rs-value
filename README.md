@@ -154,10 +154,12 @@ forwards to `time/large-dates`, and another dependency can widen the shared
 - `ValueWireV1` provides a versioned, type-preserving JSON representation with
   bounded `to_json_vec()` and `to_json_writer()` entry points; explicit
   `JsonDecodeLimits` and `JsonEncodeLimits` are accepted by the corresponding
-  directional `_with_limits` methods. Decode uses a caller-configured
-  `JsonDecodeSession`; encode uses `JsonEncodeSession` to enforce structure and
-  output bytes online. Use Wire V1 when the receiver must reconstruct the exact
-  `DataType` and shape.
+  directional `_with_limits` methods. The standalone decode helper creates a
+  local `JsonDecodeSession` for each complete document. For embedded values,
+  pass a Wire seed to the outer decoder so it can account for the complete
+  document in one shared session. Encode uses `JsonEncodeSession` to enforce
+  structure and output bytes online. Use Wire V1 when the receiver must
+  reconstruct the exact `DataType` and shape.
 - Natural JSON helpers produce ordinary `null`, scalar, object, and array
   values when runtime type tags are not wanted.
 - The runtime vocabulary currently contains 25 `DataType` variants. Concrete

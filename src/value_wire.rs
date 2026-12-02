@@ -128,13 +128,13 @@ pub(crate) fn default_json_encode_limits() -> JsonEncodeLimits {
         .build()
 }
 
-/// Decodes and validates a complete V1 envelope with one caller-owned budget.
+/// Decodes and validates a complete V1 envelope with explicit limits.
 ///
 /// # Parameters
 ///
 /// * `input` - Complete UTF-8 JSON document to decode.
-/// * `session` - Decode session consumed by this operation and charged for the
-///   complete envelope and its payload; it may borrow caller-owned budgets.
+/// * `limits` - Input and structural limits used for this complete document.
+///   The library creates a local decode session for this operation.
 ///
 /// # Returns
 ///
@@ -148,6 +148,10 @@ pub(crate) fn default_json_encode_limits() -> JsonEncodeLimits {
 /// [`ValueWireDecodeError::UnsupportedVersion`] when the decoded
 /// envelope declares another `u8` version, or
 /// [`ValueWireDecodeError::InvalidJson`] when typed decoding fails.
+/// If materialization fails, the complete input is independently rechecked
+/// with a new session created from the same `limits` to recover syntax or
+/// budget classification. This recheck does not share or accumulate with the
+/// initial session.
 #[cfg(feature = "json")]
 pub(crate) fn decode_wire_json_slice_with_limits(
     input: &[u8],
