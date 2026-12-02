@@ -87,8 +87,7 @@ fn parse_instant(input: &str) -> Result<TimeUtcDateTime, String> {
     if instant_offset_crosses_wire_year(input) {
         return Err("instant is outside the UTC range".to_owned());
     }
-    let parsed =
-        TimeOffsetDateTime::parse(input, &TimeRfc3339).map_err(|error| error.to_string())?;
+    let parsed = TimeOffsetDateTime::parse(input, &TimeRfc3339).map_err(|error| error.to_string())?;
     let utc = parsed
         .checked_to_utc()
         .ok_or_else(|| "instant is outside the UTC range".to_owned())?;
@@ -597,11 +596,8 @@ define_time_wire!(
     [super::TimeDate],
     TimeDate,
     |input| {
-        TimeDate::parse(
-            input,
-            &super::time_format_description!("[year]-[month]-[day]"),
-        )
-        .map_err(|error| error.to_string())
+        TimeDate::parse(input, &super::time_format_description!("[year]-[month]-[day]"))
+            .map_err(|error| error.to_string())
     },
     |value: &TimeDate| super::format_wire_date(value),
     |value: &TimeDate| super::format_wire_date(value)
@@ -617,9 +613,7 @@ define_time_wire!(
         super::reject_leap_second(input, 6)?;
         TimeOfDay::parse(
             input,
-            &super::time_format_description!(
-                "[hour padding:zero]:[minute]:[second][optional [.[subsecond]]]"
-            ),
+            &super::time_format_description!("[hour padding:zero]:[minute]:[second][optional [.[subsecond]]]"),
         )
         .map_err(|error| error.to_string())
     },
@@ -764,15 +758,15 @@ pub(crate) fn format_wire_datetime(value: &TimePrimitiveDateTime) -> Result<Stri
         None => {
             time_format_description!("[year]-[month]-[day]T[hour padding:zero]:[minute]:[second]")
         }
-        Some(3) => time_format_description!(
-            "[year]-[month]-[day]T[hour padding:zero]:[minute]:[second].[subsecond digits:3]"
-        ),
-        Some(6) => time_format_description!(
-            "[year]-[month]-[day]T[hour padding:zero]:[minute]:[second].[subsecond digits:6]"
-        ),
-        _ => time_format_description!(
-            "[year]-[month]-[day]T[hour padding:zero]:[minute]:[second].[subsecond digits:9]"
-        ),
+        Some(3) => {
+            time_format_description!("[year]-[month]-[day]T[hour padding:zero]:[minute]:[second].[subsecond digits:3]")
+        }
+        Some(6) => {
+            time_format_description!("[year]-[month]-[day]T[hour padding:zero]:[minute]:[second].[subsecond digits:6]")
+        }
+        _ => {
+            time_format_description!("[year]-[month]-[day]T[hour padding:zero]:[minute]:[second].[subsecond digits:9]")
+        }
     };
     value.format(&description).map_err(|error| error.to_string())
 }
@@ -837,8 +831,7 @@ pub(crate) fn format_wire_instant(value: &TimeUtcDateTime) -> Result<String, Str
 /// Returns the formatter error if the runtime cannot represent the text.
 #[cfg(feature = "time")]
 fn format_short_instant(value: &TimeUtcDateTime) -> Result<String, String> {
-    format_short_datetime(&TimePrimitiveDateTime::new(value.date(), value.time()))
-        .map(|text| text + "Z")
+    format_short_datetime(&TimePrimitiveDateTime::new(value.date(), value.time())).map(|text| text + "Z")
 }
 
 #[cfg(feature = "time")]

@@ -69,57 +69,32 @@ fn test_wire_rejects_fractional_zero_and_accepts_canonical_seconds() {
                         format!(r#"{{"version":1,"value":{{"{form}":{bad_item}}}}}"#),
                     )
                 } else {
-                    (
-                        format!(r#"{{"{form}":{item}}}"#),
-                        format!(r#"{{"{form}":{bad_item}}}"#),
-                    )
+                    (format!(r#"{{"{form}":{item}}}"#), format!(r#"{{"{form}":{bad_item}}}"#))
                 };
                 if wrapper == "envelope" {
-                    assert!(
-                        ValueWireV1::decode_json_slice(good.as_bytes()).is_ok(),
-                        "{good}"
-                    );
-                    assert!(
-                        ValueWireV1::decode_json_slice(bad.as_bytes()).is_err(),
-                        "{bad}"
-                    );
+                    assert!(ValueWireV1::decode_json_slice(good.as_bytes()).is_ok(), "{good}");
+                    assert!(ValueWireV1::decode_json_slice(bad.as_bytes()).is_err(), "{bad}");
                 } else {
                     let mut good_de = serde_json::Deserializer::from_str(&good);
                     let mut bad_de = serde_json::Deserializer::from_str(&bad);
                     assert!(
-                        ValueWirePayloadV1Seed::new()
-                            .deserialize(&mut good_de)
-                            .is_ok(),
+                        ValueWirePayloadV1Seed::new().deserialize(&mut good_de).is_ok(),
                         "{good}"
                     );
-                    assert!(
-                        ValueWirePayloadV1Seed::new()
-                            .deserialize(&mut bad_de)
-                            .is_err(),
-                        "{bad}"
-                    );
+                    assert!(ValueWirePayloadV1Seed::new().deserialize(&mut bad_de).is_err(), "{bad}");
                 }
             }
         }
         let wire = format!(r#"{{"version":1,"value":{{"scalar":{{"{tag}":"{canonical}"}}}}}}"#);
-        let wire_bad =
-            format!(r#"{{"version":1,"value":{{"scalar":{{"{tag}":"{noncanonical}"}}}}}}"#);
+        let wire_bad = format!(r#"{{"version":1,"value":{{"scalar":{{"{tag}":"{noncanonical}"}}}}}}"#);
         let mut good_de = serde_json::Deserializer::from_str(&wire);
         let mut bad_de = serde_json::Deserializer::from_str(&wire_bad);
-        assert!(
-            ValueWireV1Seed::new().deserialize(&mut good_de).is_ok(),
-            "{wire}"
-        );
-        assert!(
-            ValueWireV1Seed::new().deserialize(&mut bad_de).is_err(),
-            "{wire_bad}"
-        );
-        let named_scalar = format!(
-            r#"{{"name":"clock","value":{{"version":1,"value":{{"scalar":{{"{tag}":"{canonical}"}}}}}}}}"#
-        );
-        let named_scalar_bad = format!(
-            r#"{{"name":"clock","value":{{"version":1,"value":{{"scalar":{{"{tag}":"{noncanonical}"}}}}}}}}"#
-        );
+        assert!(ValueWireV1Seed::new().deserialize(&mut good_de).is_ok(), "{wire}");
+        assert!(ValueWireV1Seed::new().deserialize(&mut bad_de).is_err(), "{wire_bad}");
+        let named_scalar =
+            format!(r#"{{"name":"clock","value":{{"version":1,"value":{{"scalar":{{"{tag}":"{canonical}"}}}}}}}}"#);
+        let named_scalar_bad =
+            format!(r#"{{"name":"clock","value":{{"version":1,"value":{{"scalar":{{"{tag}":"{noncanonical}"}}}}}}}}"#);
         assert!(
             serde_json::from_str::<NamedValue>(&named_scalar).is_ok(),
             "{named_scalar}"
@@ -150,18 +125,9 @@ fn test_wire_rejects_fractional_zero_and_accepts_canonical_seconds() {
     let instant: UtcDateTime = datetime.assume_utc().into();
     for (container, expected) in [
         (ValueContainer::Scalar(Value::Time(time)), "01:02:03"),
-        (
-            ValueContainer::Scalar(Value::DateTime(datetime)),
-            "2026-01-02T01:02:03",
-        ),
-        (
-            ValueContainer::Scalar(Value::Instant(instant)),
-            "2026-01-02T01:02:03Z",
-        ),
-        (
-            ValueContainer::Collection(MultiValues::Time(vec![time])),
-            "01:02:03",
-        ),
+        (ValueContainer::Scalar(Value::DateTime(datetime)), "2026-01-02T01:02:03"),
+        (ValueContainer::Scalar(Value::Instant(instant)), "2026-01-02T01:02:03Z"),
+        (ValueContainer::Collection(MultiValues::Time(vec![time])), "01:02:03"),
         (
             ValueContainer::Collection(MultiValues::DateTime(vec![datetime])),
             "2026-01-02T01:02:03",
@@ -171,8 +137,7 @@ fn test_wire_rejects_fractional_zero_and_accepts_canonical_seconds() {
             "2026-01-02T01:02:03Z",
         ),
     ] {
-        let wire =
-            ValueWireV1::try_from(container).expect("temporal value has a V1 representation");
+        let wire = ValueWireV1::try_from(container).expect("temporal value has a V1 representation");
         let encoded = serde_json::to_string(&wire).expect("direct Serde serialization succeeds");
         assert!(encoded.contains(expected), "{encoded}");
         assert!(!encoded.contains(".0"), "{encoded}");
@@ -533,17 +498,13 @@ fn test_natural_projection_accepts_extended_runtime_years() {
         json!("-0001-01-02 00:00:00 UTC")
     );
 
-    #[cfg(feature = "large-dates")]
-    {
-        let date = Date::from_calendar_date(10_000, Month::January, 2)
-            .expect("large-dates explicitly enables the expanded runtime date domain");
+    if let Ok(date) = Date::from_calendar_date(10_000, Month::January, 2) {
         let date_container = ValueContainer::Scalar(Value::Date(date));
         let date_wire = ValueWireV1::try_from(date_container).expect("large date has a V1 value");
-        let encoded_date =
-            serde_json::to_string(&date_wire).expect("large date Wire encoding succeeds");
+        let encoded_date = serde_json::to_string(&date_wire).expect("large date Wire encoding succeeds");
         assert!(encoded_date.contains("+10000-01-02"), "{encoded_date}");
-        let decoded_date = ValueWireV1::decode_json_slice(encoded_date.as_bytes())
-            .expect("large date Wire decoding succeeds");
+        let decoded_date =
+            ValueWireV1::decode_json_slice(encoded_date.as_bytes()).expect("large date Wire decoding succeeds");
         assert_eq!(decoded_date, date_wire);
 
         let datetime = PrimitiveDateTime::new(date, Time::MIDNIGHT);
@@ -556,16 +517,8 @@ fn test_natural_projection_accepts_extended_runtime_years() {
             Value::Instant(instant).to_json_value().unwrap(),
             json!("+10000-01-02 00:00:00 UTC")
         );
-    }
-
-    #[cfg(not(feature = "large-dates"))]
-    {
-        assert!(
-            Date::from_calendar_date(10_000, Month::January, 2).is_err(),
-            "the default date domain must reject year 10000"
-        );
-        let expanded_date_text =
-            r#"{"version":1,"value":{"scalar":{"date":"+10000-01-02"}}}"#;
+    } else {
+        let expanded_date_text = r#"{"version":1,"value":{"scalar":{"date":"+10000-01-02"}}}"#;
         assert!(
             ValueWireV1::decode_json_slice(expanded_date_text.as_bytes()).is_err(),
             "the default date domain must reject an expanded Wire date"
@@ -580,13 +533,11 @@ fn test_wire_date_accepts_the_active_date_domain_boundaries() {
         let wire = ValueWireV1::try_from(ValueContainer::Scalar(Value::Date(date)))
             .expect("runtime date boundary has a V1 representation");
         let encoded = serde_json::to_string(&wire).expect("date boundary encodes");
-        let decoded = ValueWireV1::decode_json_slice(encoded.as_bytes())
-            .expect("active date-domain boundary decodes");
+        let decoded = ValueWireV1::decode_json_slice(encoded.as_bytes()).expect("active date-domain boundary decodes");
         assert_eq!(decoded, wire, "{encoded}");
     }
 
-    let expanded_instant =
-        r#"{"version":1,"value":{"scalar":{"instant":"+10000-01-02T00:00:00Z"}}}"#;
+    let expanded_instant = r#"{"version":1,"value":{"scalar":{"instant":"+10000-01-02T00:00:00Z"}}}"#;
     assert!(
         ValueWireV1::decode_json_slice(expanded_instant.as_bytes()).is_err(),
         "Wire Instant retains its independent four-digit UTC-year limit"

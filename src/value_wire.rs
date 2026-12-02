@@ -152,9 +152,7 @@ pub(crate) fn decode_wire_json_slice_with_session(
     session: JsonDecodeSession,
 ) -> Result<ValueWireV1, ValueWireDecodeError> {
     let mut decoder = JsonDecoder::new(session);
-    let tree = decoder
-        .decode_value_utf8(input)
-        .map_err(ValueWireDecodeError::from)?;
+    let tree = decoder.decode_value_utf8(input).map_err(ValueWireDecodeError::from)?;
     let value = tree.as_value();
     let Some(object) = value.as_object() else {
         return Err(ValueWireDecodeError::deserialize(Category::Data, 0, 0));
