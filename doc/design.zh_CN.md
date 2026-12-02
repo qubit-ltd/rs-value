@@ -183,7 +183,7 @@ envelope；集合形态则在同一 tag 下使用 payload 数组。
 | `Int128` / `int128`、`UInt128` / `uint128`、`BigInteger` / `biginteger` | JSON 字符串中的规范十进制整数文本；不能有加号、多余前导零或负零。原生宽度类型还必须在自身范围内。 | `"123"` |
 | `BigDecimal` / `bigdecimal` | 严格对象；`coefficient` 是规范十进制整数字符串，`scale` 是 `i64`，数值为 coefficient × 10^(-scale)。`abs(scale) ≤ 150000`。 | `{"coefficient":"1234500","scale":4}` 表示 `123.4500`。 |
 | `Duration` / `duration` | 严格对象，`secs: u64` 且 `nanos < 1000000000`。 | `{"secs":1,"nanos":2}` |
-| `Date` / `date` | time `%F` 规范输出；通过重新格式化解析结果检查规范性，不额外缩窄日期范围。 | `"2026-07-14"` |
+| `Date` / `date` | `time` 的 `[year]-[month]-[day]` 规范输出；通过重新格式化解析结果检查规范性。 | `"2026-07-14"` |
 | `Time` / `time` | `HH:mm:ss`；非零小数依据纳秒精度固定输出 3、6 或 9 位。 | `"01:02:03.120"` |
 | `DateTime` / `datetime` | 完整日历年份、`T` 和 `Time` 格式；不带时区。可用年份范围由启用的 `time` 日期域决定。 | `"2026-07-14T01:02:03.120"` |
 | `Instant` / `instant` | UTC，四位年份 `0000..9999`，大写 `Z`；小数采用相同的 3/6/9 位规则。 | `"2026-07-14T01:02:03.120Z"` |
@@ -199,6 +199,7 @@ envelope；集合形态则在同一 tag 下使用 payload 数组。
 BigDecimal payload 保留 coefficient 和 scale 表示。`BigDecimal` identity/hash 对末尾零的归一化
 不会改写 Wire payload。
 
+<a id="temporal-v1-compatibility-and-migration"></a>
 ### Temporal V1 兼容与迁移
 
 Time、DateTime 和 Instant 写入使用稳定的小数规则：整秒省略小数；其余值若纳秒可被 1,000,000
@@ -207,8 +208,9 @@ Time、DateTime 和 Instant 写入使用稳定的小数规则：整秒省略小�
 无法在不归一化的前提下表示闰秒，解析前会拒绝闰秒。Instant 输入必须使用四位年份和大写 `Z`；偏移
 形式和 UTC 年份越界都会返回解码错误。
 
-Date 与 DateTime 使用当前 `time` crate 的日期域；启用 `time/large-dates` 时也遵循其扩展年份拼写，
-不会隐式放宽该域。自然 JSON 属于展示投影，可格式化当前运行时支持的完整年份范围；日期时间分隔符
+Date 与 DateTime 使用当前 `time` crate 的日期域：默认年份范围为 -9999 至 9999；启用
+`time/large-dates` 后为 -999999 至 999999。`[year]-[month]-[day]` 格式保留 crate 的符号和扩展年份
+拼写，不会隐式放宽日期域。自然 JSON 属于展示投影，可格式化当前运行时支持的完整年份范围；日期时间分隔符
 仍为空格，Instant 后缀仍为 ` UTC`。
 
 迁移历史 temporal 文档时，使用基于旧提交
@@ -368,12 +370,15 @@ Wire 解码有不同的诊断边界：
 
 | 入口 | 诊断行为 |
 | --- | --- |
-| 有界 JSON decode helper | 目标反序列化失败会映射为只含 Serde 类别和位置元数据的 `ValueWireDecodeError::InvalidJson`。通过唯一键中间树发生的目标类型错误没有源码坐标，line 和 column 为零。 |
-| 完整 envelope（`ValueWireV1Seed` 使用的 `WireEnvelopeOwned::Deserialize`） | envelope 解码失败会在本 crate 边界替换为固定诊断；不支持的版本只报告受约束的版本号。 |
-| payload `Deserialize` / `ValueWirePayloadV1Seed` | 保留所提供 deserializer 的错误语义；诊断可能包含由输入派生的文本。 |
+| `ValueWireV1::decode_json_slice*` 有界 helper | 在版本分派前检查完整 JSON、唯一键和资源限额。不支持的 `u8` 版本返回 `ValueWireDecodeError::UnsupportedVersion`；语法和目标错误使用安全类别及元数据。唯一键中间树发现的目标错误没有源码位置，行列为零。 |
+| `ValueWireV1Seed` 与具名包装的 Serde 反序列化 | 使用通用流式 envelope 契约。畸形 envelope 诊断会替换为固定消息；有界 helper 的结构化版本分派保证不适用。 |
+| `ValueWirePayloadV1Seed` | 只解码不带版本的 payload，并保留所提供 deserializer 的错误语义，可能包含输入派生文本。 |
+| `ValueWireV1` / `ValueWirePayloadV1` 的 Serde 序列化 | 序列化显式 DTO；运行时容器须先显式转换为 DTO。 |
 | 外层 decoder、协议包装或 reader/writer I/O | 不在 envelope 替换保证范围内；遵循各自层的诊断行为和应用日志策略。 |
 
-资源预算独立限制输入和解码工作，不会净化诊断；`redact` feature 生成的是按策略处理的
+`Value` 和 `MultiValues` 不直接实现 Serde。需要带类型的 Wire 输出时，先将其转换为
+`ValueWireV1` 或 `ValueWirePayloadV1`。需要自然 `serde_json::Value` 投影时，启用
+`natural-json`，或同时启用 `converter` 和 `json`。资源预算独立限制输入和解码工作，不会净化诊断；`redact` feature 生成的是按策略处理的
 值视图，不是任意错误的净化器。普通 `Debug` 格式化不会自动脱敏。`ValueError` 和 Wire 错误 enum 在需要允许未来增加诊断变体时使用
 `non_exhaustive`，下游 match 因此必须有 fallback 分支。
 

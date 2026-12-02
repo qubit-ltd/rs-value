@@ -46,6 +46,24 @@ const PROFILES: &[Profile] = &[
         dependencies: &["qubit-value|0.14|time|false", "time|0.3|parsing|true"],
     },
     Profile {
+        id: "complete-install",
+        examples: [
+            ("doc/user_guide.md", "time-type"),
+            ("doc/user_guide.zh_CN.md", "time-type"),
+        ],
+        dependencies: &[
+            "qubit-value|0.14|all|true",
+            "qubit-datatype|0.16|converter|false",
+            "bigdecimal|0.4||true",
+            "qubit-budget|0.10|json|true",
+            "qubit-json|0.12||true",
+            "qubit-redact|0.10||false",
+            "serde|1.0|derive|true",
+            "serde_json|1.0||true",
+            "time|0.3|parsing|true",
+        ],
+    },
+    Profile {
         id: "conversion",
         examples: [
             ("doc/user_guide.md", "conversion"),
@@ -84,8 +102,7 @@ pub(crate) fn run_minimal_examples(
     fs::create_dir_all(&temp_root).map_err(|error| format!("cannot create {}: {error}", temp_root.display()))?;
     let result: Result<(), String> = (|| {
         for profile in PROFILES {
-            let declarations = profile_declarations(root, profile)?;
-            let mut examples = Vec::new();
+            profile_declarations(root, profile)?;
             for (document, example_id) in profile.examples {
                 let extracted = documents
                     .iter()
@@ -98,9 +115,22 @@ pub(crate) fn run_minimal_examples(
                         profile.id
                     )
                 })?;
-                examples.push((document, example));
+                let text = fs::read_to_string(root.join(document))
+                    .map_err(|error| format!("{document}: {error}"))?;
+                let declarations = marked_toml_block(&text, profile.id).ok_or_else(|| {
+                    format!(
+                        "{document}: missing marked TOML dependencies for profile `{}`",
+                        profile.id
+                    )
+                })?;
+                check_profile(
+                    root,
+                    &temp_root,
+                    profile.id,
+                    &[(document, example)],
+                    &declarations,
+                )?;
             }
-            check_profile(root, &temp_root, profile.id, &examples, &declarations)?;
         }
         check_negative_examples(root, &temp_root)?;
         Ok(())
@@ -358,7 +388,11 @@ fn check_profile(
     examples: &[(&str, &MarkdownExample)],
     declarations: &str,
 ) -> Result<(), String> {
-    let fixture = temp_root.join(profile);
+    let language = examples
+        .first()
+        .map(|(document, _)| language_suffix(document))
+        .ok_or_else(|| format!("profile `{profile}` has no language examples"))?;
+    let fixture = temp_root.join(profile).join(language);
     fs::create_dir_all(fixture.join("src/bin")).map_err(|error| error.to_string())?;
     let manifest = consumer_manifest(root, profile, declarations)?;
     fs::write(fixture.join("Cargo.toml"), manifest).map_err(|error| error.to_string())?;
@@ -676,6 +710,17 @@ mod tests {
     }
 
     #[test]
+    fn test_complete_install_profile_executes_time_example() {
+        let profile = super::PROFILES
+            .iter()
+            .find(|profile| profile.id == "complete-install")
+            .expect("complete-install consumer profile");
+        assert_eq!(profile.examples[0].1, "time-type");
+        assert_eq!(profile.examples[1].1, "time-type");
+        assert!(profile.dependencies.contains(&"time|0.3|parsing|true"));
+    }
+
+    #[test]
     fn test_version_requirements_compare_semantically() {
         let implicit = "[dependencies]\nqubit-value = { version = \"0.16\", default-features = false }";
         let explicit = "[dependencies]\nqubit-value = { version = \"^0.16\", default-features = false }";
@@ -714,6 +759,7 @@ mod tests {
                 "qubit-redact|0.10||false",
                 "serde|1.0|derive|true",
                 "serde_json|1.0||true",
+                "time|0.3|parsing|true",
             ],
         };
         let result = super::profile_declarations(std::path::Path::new(env!("CARGO_MANIFEST_DIR")), &profile);
