@@ -252,7 +252,12 @@ impl ValueWireEncodePreflight {
         self.transaction(|checker| checker.check_value_at(value, 1))
     }
 
-    /// Checks and accumulates one homogeneous collection at the payload root.
+    /// Checks and accumulates one homogeneous collection as a root payload.
+    ///
+    /// A concrete collection is checked as a root array. A typed unset is
+    /// checked as its root tag string, so its label bytes count toward the
+    /// string limit even though it has no array items. Measurements remain
+    /// conservative lower bounds for encoded output.
     ///
     /// Returns the first exceeded JSON resource limit. If checking fails, the
     /// accumulated state is restored to its value before this call.
@@ -477,8 +482,13 @@ impl ValueWireEncodePreflight {
         }
     }
 
-    /// Accounts for a homogeneous collection and checks each item one level
-    /// deeper.
+    /// Accounts for a homogeneous collection as a root payload and checks
+    /// each concrete array item one level deeper.
+    ///
+    /// A typed unset has no array items and is accounted for as its root tag
+    /// string, including the label's string bytes. Measurements remain
+    /// conservative lower bounds for encoded output. The public caller rolls
+    /// back accumulated state if this check fails.
     ///
     /// # Parameters
     ///
