@@ -26,6 +26,7 @@ use qubit_value::ValueWirePayloadRefV1;
 use qubit_value::ValueWirePayloadV1;
 use qubit_value::ValueWireRefV1;
 use qubit_value::ValueWireV1;
+use serde_json::error::Category as JsonCategory;
 use serde_json::json;
 use serde_json::to_vec;
 
@@ -213,7 +214,7 @@ fn test_value_wire_v1_reports_typed_mismatch_as_invalid_json() {
     let ValueWireDecodeError::InvalidJson(metadata) = error else {
         panic!("valid JSON with an invalid V1 DTO must be a typed decode error");
     };
-    assert_eq!(metadata.classify(), serde_json::error::Category::Data);
+    assert_eq!(metadata.classify(), JsonCategory::Data);
     assert_eq!((metadata.line(), metadata.column()), (0, 0));
     assert!(!metadata.to_string().contains("false"));
 }
@@ -331,7 +332,7 @@ fn test_bounded_decode_keeps_duplicate_key_error_private() {
         panic!("a pure duplicate-key failure remains a data error");
     };
 
-    assert_eq!(metadata.classify(), serde_json::error::Category::Data);
+    assert_eq!(metadata.classify(), JsonCategory::Data);
     assert!(!metadata.to_string().contains(std::str::from_utf8(input).expect("valid test input")));
 }
 
@@ -353,7 +354,7 @@ fn test_bounded_decode_checks_all_json_before_unsupported_version_dispatch() {
     let ValueWireDecodeError::InvalidJson(metadata) = error else {
         panic!("invalid UTF-8 must be a safe data error before dispatch");
     };
-    assert_eq!(metadata.classify(), serde_json::error::Category::Data);
+    assert_eq!(metadata.classify(), JsonCategory::Data);
     assert_eq!((metadata.line(), metadata.column()), (0, 0));
 
     for input in [
