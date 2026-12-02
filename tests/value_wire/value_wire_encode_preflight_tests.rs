@@ -35,9 +35,13 @@ use qubit_budget::json::JsonValueLimits;
 use qubit_datatype::DataType;
 use qubit_json::encode::JsonEncoder;
 use qubit_value::MultiValues;
+use qubit_value::NamedMultiValues;
 use qubit_value::Value;
 use qubit_value::ValueContainer;
 use qubit_value::ValueWireEncodePreflight;
+use qubit_value::ValueWirePayloadRefV1;
+use qubit_value::ValueWirePayloadV1;
+use qubit_value::ValueWireRefV1;
 use qubit_value::ValueWireV1;
 use serde_json::Map;
 use serde_json::Value as JsonValue;
@@ -136,6 +140,89 @@ fn test_preflight_key_payload_accumulates_and_failed_calls_roll_back() {
         ValueWireEncodePreflight::new(limits),
         |checker| checker.check_container(&ValueContainer::Scalar(map.clone())),
         "failed container check must roll back key bytes",
+    );
+}
+
+#[test]
+fn test_preflight_typed_unset_collection_uses_label_bytes_and_rolls_back() {
+    let limits = JsonEncodeLimits::builder().max_payload_bytes(6).build();
+    let unset = MultiValues::Unset(DataType::UInt128);
+    assert!(
+        ValueWireEncodePreflight::new(limits)
+            .check_values(&unset)
+            .is_err()
+    );
+    let exact = JsonEncodeLimits::builder().max_payload_bytes(7).build();
+    ValueWireEncodePreflight::new(exact)
+        .check_values(&unset)
+        .expect("UInt128 label has seven UTF-8 bytes");
+    ValueWireEncodePreflight::new(exact)
+        .check_container(&ValueContainer::Collection(unset.clone()))
+        .expect("container preflight uses the same typed-unset label measurement");
+
+    for check in ["value", "values", "container"] {
+        let mut checker = ValueWireEncodePreflight::new(limits);
+        for _ in 0..2 {
+            let result = if check == "values" {
+                checker.check_values(&unset)
+            } else if check == "value" {
+                checker.check_value(&Value::Unset(DataType::UInt128))
+            } else {
+                checker.check_container(&ValueContainer::Collection(unset.clone()))
+            };
+            assert!(result.is_err(), "{check} must reject before admitting label bytes");
+        }
+        checker
+            .check_value(&Value::String("a".to_owned()))
+            .expect("failed typed-unset checks must roll back all counters");
+    }
+
+    let empty = MultiValues::UInt128(Vec::new());
+    ValueWireEncodePreflight::new(JsonEncodeLimits::builder().max_payload_bytes(0).build())
+        .check_values(&empty)
+        .expect("a concrete empty array carries no typed-unset label");
+
+    let scalar_limits = JsonEncodeLimits::builder().max_payload_bytes(6).build();
+    assert!(
+        ValueWireEncodePreflight::new(scalar_limits)
+            .check_value(&Value::Unset(DataType::UInt128))
+            .is_err()
+    );
+
+    let container = ValueContainer::Collection(unset);
+    let owned =
+        ValueWireV1::try_from(container.clone()).expect("typed unset collection has a V1 envelope");
+    let borrowed = ValueWireRefV1::try_from(&container)
+        .expect("typed unset collection has a borrowed V1 envelope");
+    let payload = ValueWirePayloadV1::try_from(container.clone())
+        .expect("typed unset collection has a V1 payload");
+    let payload_ref = ValueWirePayloadRefV1::try_from(&container)
+        .expect("typed unset collection has a borrowed payload");
+
+    assert!(owned.to_json_vec_with_limits(limits).is_err());
+    assert!(borrowed.to_json_vec_with_limits(limits).is_err());
+    assert!(payload.to_json_vec_with_limits(limits).is_err());
+    assert!(payload_ref.to_json_vec_with_limits(limits).is_err());
+    let mut output = Vec::new();
+    assert!(
+        owned
+            .to_json_writer_with_limits(&mut output, limits)
+            .is_err()
+    );
+    assert!(
+        output.is_empty(),
+        "preflight must reject before writing the envelope"
+    );
+    let named = NamedMultiValues::new("numbers", MultiValues::Unset(DataType::UInt128));
+    assert!(named.to_json_vec_with_limits(limits).is_err());
+    assert!(
+        named
+            .to_json_writer_with_limits(&mut output, limits)
+            .is_err()
+    );
+    assert!(
+        output.is_empty(),
+        "named collection preflight must reject before writing"
     );
 }
 

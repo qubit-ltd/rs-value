@@ -689,6 +689,9 @@ pub(crate) fn format_wire_time(value: &::time::Time) -> Result<String, String> {
 /// Returns the formatter error if the runtime cannot represent the text.
 #[cfg(feature = "time")]
 fn format_short_time(value: &::time::Time) -> Result<String, String> {
+    if value.nanosecond() == 0 {
+        return format_wire_time(value);
+    }
     value
         .format(&::time::macros::format_description!(
             "[hour padding:zero]:[minute]:[second][optional [.[subsecond]]]"
@@ -763,6 +766,9 @@ pub(crate) fn format_wire_datetime(value: &::time::PrimitiveDateTime) -> Result<
 /// Returns the formatter error if the runtime cannot represent the text.
 #[cfg(feature = "time")]
 fn format_short_datetime(value: &::time::PrimitiveDateTime) -> Result<String, String> {
+    if value.nanosecond() == 0 {
+        return format_wire_datetime(value);
+    }
     value
         .format(&::time::macros::format_description!(
             "[year]-[month]-[day]T[hour padding:zero]:[minute]:[second][optional [.[subsecond]]]"
