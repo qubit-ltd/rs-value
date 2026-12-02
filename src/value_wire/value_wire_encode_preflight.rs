@@ -496,6 +496,9 @@ impl ValueWireEncodePreflight {
         values: &MultiValues,
         depth: usize,
     ) -> Result<(), MeasuredBudgetError<JsonResource, usize>> {
+        if values.is_unset() {
+            return self.check_view_at(ValueRef::Unset(values.data_type()), depth);
+        }
         self.admit_array(depth, values.len())?;
         let view = values.view();
         for index in 0..view.len() {

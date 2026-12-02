@@ -45,6 +45,142 @@ fn temporal_values() -> (Time, PrimitiveDateTime, UtcDateTime) {
 
 #[cfg(feature = "json")]
 #[test]
+fn test_wire_rejects_fractional_zero_and_accepts_canonical_seconds() {
+    for (tag, canonical, noncanonical) in [
+        ("time", "01:02:03", "01:02:03.0"),
+        ("datetime", "2026-01-02T01:02:03", "2026-01-02T01:02:03.0"),
+        ("instant", "2026-01-02T01:02:03Z", "2026-01-02T01:02:03.0Z"),
+    ] {
+        for form in ["scalar", "collection"] {
+            let item = if form == "scalar" {
+                format!(r#"{{"{tag}":"{canonical}"}}"#)
+            } else {
+                format!(r#"{{"{tag}":["{canonical}"]}}"#)
+            };
+            let bad_item = if form == "scalar" {
+                format!(r#"{{"{tag}":"{noncanonical}"}}"#)
+            } else {
+                format!(r#"{{"{tag}":["{noncanonical}"]}}"#)
+            };
+            for wrapper in ["envelope", "payload"] {
+                let (good, bad) = if wrapper == "envelope" {
+                    (
+                        format!(r#"{{"version":1,"value":{{"{form}":{item}}}}}"#),
+                        format!(r#"{{"version":1,"value":{{"{form}":{bad_item}}}}}"#),
+                    )
+                } else {
+                    (
+                        format!(r#"{{"{form}":{item}}}"#),
+                        format!(r#"{{"{form}":{bad_item}}}"#),
+                    )
+                };
+                if wrapper == "envelope" {
+                    assert!(
+                        ValueWireV1::decode_json_slice(good.as_bytes()).is_ok(),
+                        "{good}"
+                    );
+                    assert!(
+                        ValueWireV1::decode_json_slice(bad.as_bytes()).is_err(),
+                        "{bad}"
+                    );
+                } else {
+                    let mut good_de = serde_json::Deserializer::from_str(&good);
+                    let mut bad_de = serde_json::Deserializer::from_str(&bad);
+                    assert!(
+                        ValueWirePayloadV1Seed::new()
+                            .deserialize(&mut good_de)
+                            .is_ok(),
+                        "{good}"
+                    );
+                    assert!(
+                        ValueWirePayloadV1Seed::new()
+                            .deserialize(&mut bad_de)
+                            .is_err(),
+                        "{bad}"
+                    );
+                }
+            }
+        }
+        let wire = format!(r#"{{"version":1,"value":{{"scalar":{{"{tag}":"{canonical}"}}}}}}"#);
+        let wire_bad =
+            format!(r#"{{"version":1,"value":{{"scalar":{{"{tag}":"{noncanonical}"}}}}}}"#);
+        let mut good_de = serde_json::Deserializer::from_str(&wire);
+        let mut bad_de = serde_json::Deserializer::from_str(&wire_bad);
+        assert!(
+            ValueWireV1Seed::new().deserialize(&mut good_de).is_ok(),
+            "{wire}"
+        );
+        assert!(
+            ValueWireV1Seed::new().deserialize(&mut bad_de).is_err(),
+            "{wire_bad}"
+        );
+        let named_scalar = format!(
+            r#"{{"name":"clock","value":{{"version":1,"value":{{"scalar":{{"{tag}":"{canonical}"}}}}}}}}"#
+        );
+        let named_scalar_bad = format!(
+            r#"{{"name":"clock","value":{{"version":1,"value":{{"scalar":{{"{tag}":"{noncanonical}"}}}}}}}}"#
+        );
+        assert!(
+            serde_json::from_str::<NamedValue>(&named_scalar).is_ok(),
+            "{named_scalar}"
+        );
+        assert!(
+            serde_json::from_str::<NamedValue>(&named_scalar_bad).is_err(),
+            "{named_scalar_bad}"
+        );
+        let named_collection = format!(
+            r#"{{"name":"clocks","value":{{"version":1,"value":{{"collection":{{"{tag}":["{canonical}"]}}}}}}}}"#
+        );
+        let named_collection_bad = format!(
+            r#"{{"name":"clocks","value":{{"version":1,"value":{{"collection":{{"{tag}":["{noncanonical}"]}}}}}}}}"#
+        );
+        assert!(
+            serde_json::from_str::<NamedMultiValues>(&named_collection).is_ok(),
+            "{named_collection}"
+        );
+        assert!(
+            serde_json::from_str::<NamedMultiValues>(&named_collection_bad).is_err(),
+            "{named_collection_bad}"
+        );
+    }
+
+    let date = Date::from_calendar_date(2026, Month::January, 2).expect("valid date");
+    let time = Time::from_hms(1, 2, 3).expect("valid time");
+    let datetime = PrimitiveDateTime::new(date, time);
+    let instant: UtcDateTime = datetime.assume_utc().into();
+    for (container, expected) in [
+        (ValueContainer::Scalar(Value::Time(time)), "01:02:03"),
+        (
+            ValueContainer::Scalar(Value::DateTime(datetime)),
+            "2026-01-02T01:02:03",
+        ),
+        (
+            ValueContainer::Scalar(Value::Instant(instant)),
+            "2026-01-02T01:02:03Z",
+        ),
+        (
+            ValueContainer::Collection(MultiValues::Time(vec![time])),
+            "01:02:03",
+        ),
+        (
+            ValueContainer::Collection(MultiValues::DateTime(vec![datetime])),
+            "2026-01-02T01:02:03",
+        ),
+        (
+            ValueContainer::Collection(MultiValues::Instant(vec![instant])),
+            "2026-01-02T01:02:03Z",
+        ),
+    ] {
+        let wire =
+            ValueWireV1::try_from(container).expect("temporal value has a V1 representation");
+        let encoded = serde_json::to_string(&wire).expect("direct Serde serialization succeeds");
+        assert!(encoded.contains(expected), "{encoded}");
+        assert!(!encoded.contains(".0"), "{encoded}");
+    }
+}
+
+#[cfg(feature = "json")]
+#[test]
 fn test_wire_reads_historical_precision_and_rewrites_canonically() {
     for (tag, historical, canonical) in [
         ("time", "01:02:03.120", "01:02:03.120"),
