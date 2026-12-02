@@ -225,7 +225,13 @@ fn test_wire_preserves_supported_year_spellings() {
     }
 
     let expanded = r#"{"version":1,"value":{"scalar":{"date":"+10000-01-02"}}}"#;
-    if Date::from_calendar_date(10_000, Month::January, 2).is_ok() {
+    let expanded_date = Date::from_calendar_date(10_000, Month::January, 2);
+    #[cfg(feature = "large-dates")]
+    assert!(
+        expanded_date.is_ok(),
+        "the selected large-dates alias must extend the runtime date domain"
+    );
+    if expanded_date.is_ok() {
         let decoded = ValueWireV1::decode_json_slice(expanded.as_bytes()).expect("large-dates spelling should decode");
         assert!(serde_json::to_string(&decoded).unwrap().contains("+10000-01-02"));
     } else {
@@ -498,7 +504,13 @@ fn test_natural_projection_accepts_extended_runtime_years() {
         json!("-0001-01-02 00:00:00 UTC")
     );
 
-    if let Ok(date) = Date::from_calendar_date(10_000, Month::January, 2) {
+    let expanded_date = Date::from_calendar_date(10_000, Month::January, 2);
+    #[cfg(feature = "large-dates")]
+    assert!(
+        expanded_date.is_ok(),
+        "the selected large-dates alias must extend the runtime date domain"
+    );
+    if let Ok(date) = expanded_date {
         let date_container = ValueContainer::Scalar(Value::Date(date));
         let date_wire = ValueWireV1::try_from(date_container).expect("large date has a V1 value");
         let encoded_date = serde_json::to_string(&date_wire).expect("large date Wire encoding succeeds");
