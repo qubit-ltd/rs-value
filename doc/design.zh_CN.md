@@ -329,7 +329,7 @@ session 前执行一次新的保守 payload preflight。最终 session 仍会权
 | `json` | 物化 `Json`，并启用有界 JSON Wire helper 和 preflight |
 | `natural-json` | `converter` 加 `json` 的便捷别名；启用自然 JSON 投影 |
 | `redact` | 启用按策略生成的脱敏视图 |
-| `all` | 启用全部公共 feature 族 |
+| `all` | 启用表中其余公共 feature 族，但不包含 `large-dates`；Cargo `--all-features` 会选择该 feature alias |
 
 生产方和消费方交换具体的可选 payload 时，必须启用该类型所需的相同 feature。未启用对应
 feature 的 decoder 会拒绝 payload，而不会强制转换成其他类型。受 feature 控制的 API 不应
