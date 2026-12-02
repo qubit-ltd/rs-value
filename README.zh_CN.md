@@ -107,6 +107,7 @@ qubit-datatype = { version = "0.16", default-features = false }
 | --- | --- |
 | `converter` | `Value::to` 等跨类型转换 API |
 | `time` | `Date`、`Time`、`DateTime` 和 `Instant` |
+| `large-dates` | 转发到 `time/large-dates`，扩展 `Date` 和 `DateTime` 的日期域；依赖 feature 统一也可能扩展该域。Wire `Instant` 仍限于 UTC 年份 `0000..9999` |
 | `big-integer` | 由 `num_bigint::BigInt` 支持的 `BigInteger` |
 | `big-decimal` | 由 `bigdecimal::BigDecimal` 支持的 `BigDecimal` |
 | `big-number` | 同时启用两个大数 feature 的兼容别名 |
@@ -115,6 +116,11 @@ qubit-datatype = { version = "0.16", default-features = false }
 | `natural-json` | `converter` + `json` 的便捷组合；两者同时启用时也提供自然 JSON 投影 |
 | `redact` | 通过 `qubit-redact` 提供按策略脱敏的视图 |
 | `all` | `converter`、`time`、`big-number`、`url`、`json`、`natural-json` 和 `redact` |
+
+命名 feature `all` 不会启用 `large-dates`；Cargo `--all-features` 会选择
+所有已声明 feature，包括该别名。启用 `large-dates` 会转发到
+`time/large-dates`，其他依赖也可能通过 feature 统一扩展共享的 `time`
+日期域。
 
 ## 提供的能力
 

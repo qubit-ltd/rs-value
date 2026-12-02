@@ -118,6 +118,7 @@ default feature set is empty; enable only the families you use:
 | --- | --- |
 | `converter` | Cross-type conversion APIs such as `Value::to` |
 | `time` | `Date`, `Time`, `DateTime`, and `Instant` |
+| `large-dates` | Forwards to `time/large-dates`, widening the `Date` and `DateTime` domain; dependency feature unification can also widen it. Wire `Instant` remains limited to UTC years `0000..9999` |
 | `big-integer` | `BigInteger` backed by `num_bigint::BigInt` |
 | `big-decimal` | `BigDecimal` backed by `bigdecimal::BigDecimal` |
 | `big-number` | Compatibility alias for both big-number features |
@@ -126,6 +127,11 @@ default feature set is empty; enable only the families you use:
 | `natural-json` | Convenience alias for `converter` + `json`; their combination also enables Natural JSON |
 | `redact` | Policy-aware redacted views through `qubit-redact` |
 | `all` | `converter`, `time`, `big-number`, `url`, `json`, `natural-json`, and `redact` |
+
+The named `all` feature does not enable `large-dates`; Cargo `--all-features`
+selects every declared feature, including that alias. Enabling `large-dates`
+forwards to `time/large-dates`, and another dependency can widen the shared
+`time` date domain through feature unification.
 
 ## What it provides
 
