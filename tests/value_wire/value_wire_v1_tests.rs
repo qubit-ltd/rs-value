@@ -535,6 +535,42 @@ fn test_wire_bytes_preserve_signed_zero_across_shapes_and_public_writers() {
             assert_eq!(positive_wire.to_json_vec().unwrap(), positive_scalar.as_bytes());
             assert_eq!(negative_wire.to_json_vec().unwrap(), negative_scalar.as_bytes());
 
+            let positive = Value::$value(0.0 as $number);
+            let negative = Value::$value(-0.0 as $number);
+            let owned_positive = ValueWireV1::try_from(positive.clone()).unwrap();
+            let owned_negative = ValueWireV1::try_from(negative.clone()).unwrap();
+            let borrowed_positive = ValueWireRefV1::try_from(&positive).unwrap();
+            let borrowed_negative = ValueWireRefV1::try_from(&negative).unwrap();
+            assert_eq!(owned_positive.to_json_vec().unwrap(), positive_scalar.as_bytes());
+            assert_eq!(owned_negative.to_json_vec().unwrap(), negative_scalar.as_bytes());
+            assert_eq!(borrowed_positive.to_json_vec().unwrap(), positive_scalar.as_bytes());
+            assert_eq!(borrowed_negative.to_json_vec().unwrap(), negative_scalar.as_bytes());
+            let mut owned_positive_output = Vec::new();
+            let mut owned_negative_output = Vec::new();
+            let mut borrowed_positive_output = Vec::new();
+            let mut borrowed_negative_output = Vec::new();
+            owned_positive.to_json_writer(&mut owned_positive_output).unwrap();
+            owned_negative.to_json_writer(&mut owned_negative_output).unwrap();
+            borrowed_positive.to_json_writer(&mut borrowed_positive_output).unwrap();
+            borrowed_negative.to_json_writer(&mut borrowed_negative_output).unwrap();
+            assert_eq!(owned_positive_output, positive_scalar.as_bytes());
+            assert_eq!(owned_negative_output, negative_scalar.as_bytes());
+            assert_eq!(borrowed_positive_output, positive_scalar.as_bytes());
+            assert_eq!(borrowed_negative_output, negative_scalar.as_bytes());
+
+            let positive_named = NamedValue::new("signed-zero", Value::$value(0.0 as $number));
+            let negative_named = NamedValue::new("signed-zero", Value::$value(-0.0 as $number));
+            let positive_named_json = format!(
+                r#"{{"name":"signed-zero","value":{{"version":1,"value":{{"scalar":{{"{tag}":0.0}}}}}}}}"#,
+                tag = $tag,
+            );
+            let negative_named_json = format!(
+                r#"{{"name":"signed-zero","value":{{"version":1,"value":{{"scalar":{{"{tag}":-0.0}}}}}}}}"#,
+                tag = $tag,
+            );
+            assert_eq!(to_vec(&positive_named).unwrap(), positive_named_json.as_bytes());
+            assert_eq!(to_vec(&negative_named).unwrap(), negative_named_json.as_bytes());
+
             let positive_values = MultiValues::new([0.0 as $number]);
             let negative_values = MultiValues::new([-0.0 as $number]);
             assert_eq!(positive_values, negative_values, "single-item collection Eq normalizes signed zero");
@@ -578,6 +614,16 @@ fn test_wire_bytes_preserve_big_decimal_representation_across_shapes() {
     assert_eq!(
         two_wire.to_json_vec().unwrap(),
         br#"{"version":1,"value":{"scalar":{"bigdecimal":{"coefficient":"100","scale":2}}}}"#
+    );
+    let one_named = NamedValue::new("decimal", one_scalar);
+    let two_named = NamedValue::new("decimal", two_scalar);
+    assert_eq!(
+        to_vec(&one_named).unwrap(),
+        br#"{"name":"decimal","value":{"version":1,"value":{"scalar":{"bigdecimal":{"coefficient":"10","scale":1}}}}}"#
+    );
+    assert_eq!(
+        to_vec(&two_named).unwrap(),
+        br#"{"name":"decimal","value":{"version":1,"value":{"scalar":{"bigdecimal":{"coefficient":"100","scale":2}}}}}"#
     );
 
     let one_values = MultiValues::new([one_decimal]);
