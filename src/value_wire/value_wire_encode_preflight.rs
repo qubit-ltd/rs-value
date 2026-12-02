@@ -264,7 +264,8 @@ impl ValueWireEncodePreflight {
     ///
     /// # Parameters
     ///
-    /// `values` is the borrowed collection to check as a root array.
+    /// `values` supplies the collection payload whose resource usage is
+    /// measured.
     ///
     /// # Returns
     ///
@@ -492,7 +493,11 @@ impl ValueWireEncodePreflight {
     ///
     /// # Parameters
     ///
-    /// `values` supplies the array items; `depth` is the array nesting depth.
+    /// `values` supplies the collection payload to measure, either a concrete
+    /// collection or a typed unset collection. A concrete collection is
+    /// measured as an array whose elements are one level deeper; a typed unset
+    /// collection is measured as its type-tag string. `depth` is the current
+    /// JSON payload node depth.
     ///
     /// # Returns
     ///
