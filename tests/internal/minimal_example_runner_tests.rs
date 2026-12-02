@@ -10,14 +10,18 @@
 //! dependencies.
 
 use std::collections::BTreeMap;
+use std::env;
 use std::fs;
 use std::path::Path;
 use std::path::PathBuf;
+use std::process;
 use std::process::Command;
 use std::time::SystemTime;
 use std::time::UNIX_EPOCH;
 
 use semver::VersionReq;
+use serde_json::Value as JsonValue;
+use serde_json::from_slice;
 use toml::Table;
 
 use super::super::ExampleMode;
@@ -281,7 +285,7 @@ fn normalize_version_requirement(value: &str) -> Option<String> {
     } else {
         format!("^{value}")
     };
-    semver::VersionReq::parse(&normalized)
+    VersionReq::parse(&normalized)
         .ok()
         .map(|requirement| requirement.to_string())
 }
@@ -351,8 +355,8 @@ fn check_consumer(
         example.source
     );
     fs::write(fixture.join("src/bin/main.rs"), source).map_err(|error| error.to_string())?;
-    let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
-    let target = std::env::var_os("CARGO_TARGET_DIR")
+    let cargo = env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
+    let target = env::var_os("CARGO_TARGET_DIR")
         .map(PathBuf::from)
         .unwrap_or_else(|| fixture.join("target"));
     let output = Command::new(&cargo)
@@ -405,8 +409,8 @@ fn check_profile(
         fs::write(fixture.join("src/bin").join(format!("{bin}.rs")), source).map_err(|error| error.to_string())?;
     }
     check_local_package_sources(root, &fixture.join("Cargo.toml"))?;
-    let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
-    let target = std::env::var_os("CARGO_TARGET_DIR")
+    let cargo = env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
+    let target = env::var_os("CARGO_TARGET_DIR")
         .map(PathBuf::from)
         .unwrap_or_else(|| fixture.join("target"));
     let output = Command::new(&cargo)
@@ -445,7 +449,7 @@ fn consumer_manifest(root: &Path, profile: &str, declarations: &str) -> Result<S
 /// Verifies that isolated consumer metadata resolves qubit packages from the
 /// same source checkouts.
 fn check_local_package_sources(root: &Path, manifest: &Path) -> Result<(), String> {
-    let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
+    let cargo = env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
     let output = Command::new(cargo)
         .args(["metadata", "--offline", "--format-version", "1", "--manifest-path"])
         .arg(manifest)
@@ -458,7 +462,7 @@ fn check_local_package_sources(root: &Path, manifest: &Path) -> Result<(), Strin
             String::from_utf8_lossy(&output.stderr)
         ));
     }
-    let metadata: serde_json::Value = serde_json::from_slice(&output.stdout)
+    let metadata: JsonValue = from_slice(&output.stdout)
         .map_err(|error| format!("invalid consumer cargo metadata JSON: {error}"))?;
     let expected = [
         ("qubit-value", root.join("Cargo.toml")),
@@ -572,17 +576,17 @@ fn temp_root() -> PathBuf {
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
         .as_nanos();
-    std::env::temp_dir().join(format!("qubit-value-minimal-examples-{}-{nanos}", std::process::id()))
+    env::temp_dir().join(format!("qubit-value-minimal-examples-{}-{nanos}", process::id()))
 }
 
 #[cfg(test)]
 mod tests {
     #[test]
     fn test_consumer_manifest_registry_dependencies() {
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let root = super::Path::new(env!("CARGO_MANIFEST_DIR"));
         let declarations = "[dependencies]\nqubit-value = { version = \"0.14\", default-features = false, features = [\"redact\"] }\nqubit-redact = { version = \"0.10\", default-features = false }";
         let manifest = super::consumer_manifest(root, "redacted-output", declarations).unwrap();
-        let parsed = manifest.parse::<toml::Table>().unwrap();
+        let parsed = manifest.parse::<super::Table>().unwrap();
         assert!(
             !parsed.contains_key("patch"),
             "manifest must not patch crates.io: {manifest}"
@@ -600,10 +604,10 @@ mod tests {
 
     #[test]
     fn test_consumer_manifest_candidate_path() {
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let root = super::Path::new(env!("CARGO_MANIFEST_DIR"));
         let declarations = "[dependencies]\nqubit-value = { version = \"0.14\", default-features = false, features = [\"converter\"] }\nqubit-datatype = { version = \"0.16\", default-features = false }";
         let manifest = super::consumer_manifest(root, "quick-start", declarations).unwrap();
-        let parsed = manifest.parse::<toml::Table>().unwrap();
+        let parsed = manifest.parse::<super::Table>().unwrap();
         let dependencies = parsed["dependencies"].as_table().unwrap();
         let value = dependencies["qubit-value"].as_table().unwrap();
         assert_eq!(value["path"].as_str(), Some(root.to_str().unwrap()));
@@ -762,7 +766,8 @@ mod tests {
                 "time|0.3|parsing|true",
             ],
         };
-        let result = super::profile_declarations(std::path::Path::new(env!("CARGO_MANIFEST_DIR")), &profile);
+        let result =
+            super::profile_declarations(super::Path::new(env!("CARGO_MANIFEST_DIR")), &profile);
         assert!(result.is_ok(), "{result:?}");
     }
 
@@ -775,7 +780,8 @@ mod tests {
             examples: [("README.md", "quick-start"), ("README.zh_CN.md", "quick-start")],
             dependencies: &["qubit-value|0.14|converter|false", "qubit-datatype|0.16||false"],
         };
-        let result = super::profile_declarations(std::path::Path::new(env!("CARGO_MANIFEST_DIR")), &profile);
+        let result =
+            super::profile_declarations(super::Path::new(env!("CARGO_MANIFEST_DIR")), &profile);
         assert!(result.is_ok(), "{result:?}");
     }
 }
