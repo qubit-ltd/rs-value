@@ -533,19 +533,51 @@ fn test_natural_projection_accepts_extended_runtime_years() {
         json!("-0001-01-02 00:00:00 UTC")
     );
 
-    let Ok(date) = Date::from_calendar_date(10_000, Month::January, 2) else {
-        // The same fixture runs in the default date domain and under
-        // `time/large-dates`; only the latter can construct this runtime value.
-        return;
-    };
-    let datetime = PrimitiveDateTime::new(date, Time::MIDNIGHT);
-    let instant: UtcDateTime = datetime.assume_utc().into();
-    assert_eq!(
-        Value::DateTime(datetime).to_json_value().unwrap(),
-        json!("+10000-01-02 00:00:00")
-    );
-    assert_eq!(
-        Value::Instant(instant).to_json_value().unwrap(),
-        json!("+10000-01-02 00:00:00 UTC")
+    let expanded_date_text = r#"{"version":1,"value":{"scalar":{"date":"+10000-01-02"}}}"#;
+    if let Ok(date) = Date::from_calendar_date(10_000, Month::January, 2) {
+        let date_container = ValueContainer::Scalar(Value::Date(date));
+        let date_wire = ValueWireV1::try_from(date_container).expect("large date has a V1 value");
+        let encoded_date =
+            serde_json::to_string(&date_wire).expect("large date Wire encoding succeeds");
+        assert!(encoded_date.contains("+10000-01-02"), "{encoded_date}");
+        let decoded_date = ValueWireV1::decode_json_slice(encoded_date.as_bytes())
+            .expect("large date Wire decoding succeeds");
+        assert_eq!(decoded_date, date_wire);
+
+        let datetime = PrimitiveDateTime::new(date, Time::MIDNIGHT);
+        let instant: UtcDateTime = datetime.assume_utc().into();
+        assert_eq!(
+            Value::DateTime(datetime).to_json_value().unwrap(),
+            json!("+10000-01-02 00:00:00")
+        );
+        assert_eq!(
+            Value::Instant(instant).to_json_value().unwrap(),
+            json!("+10000-01-02 00:00:00 UTC")
+        );
+    } else {
+        assert!(
+            ValueWireV1::decode_json_slice(expanded_date_text.as_bytes()).is_err(),
+            "the default date domain must reject an expanded Wire date"
+        );
+    }
+}
+
+#[cfg(feature = "json")]
+#[test]
+fn test_wire_date_accepts_the_active_date_domain_boundaries() {
+    for date in [Date::MIN, Date::MAX] {
+        let wire = ValueWireV1::try_from(ValueContainer::Scalar(Value::Date(date)))
+            .expect("runtime date boundary has a V1 representation");
+        let encoded = serde_json::to_string(&wire).expect("date boundary encodes");
+        let decoded = ValueWireV1::decode_json_slice(encoded.as_bytes())
+            .expect("active date-domain boundary decodes");
+        assert_eq!(decoded, wire, "{encoded}");
+    }
+
+    let expanded_instant =
+        r#"{"version":1,"value":{"scalar":{"instant":"+10000-01-02T00:00:00Z"}}}"#;
+    assert!(
+        ValueWireV1::decode_json_slice(expanded_instant.as_bytes()).is_err(),
+        "Wire Instant retains its independent four-digit UTC-year limit"
     );
 }
