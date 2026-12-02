@@ -8,6 +8,20 @@
 
 //! Canonical Serde payload adapters for value variants.
 
+#[cfg(feature = "time")]
+use ::time::Date as TimeDate;
+#[cfg(feature = "time")]
+use ::time::OffsetDateTime as TimeOffsetDateTime;
+#[cfg(feature = "time")]
+use ::time::PrimitiveDateTime as TimePrimitiveDateTime;
+#[cfg(feature = "time")]
+use ::time::Time as TimeOfDay;
+#[cfg(feature = "time")]
+use ::time::UtcDateTime as TimeUtcDateTime;
+#[cfg(feature = "time")]
+use ::time::format_description::well_known::Rfc3339 as TimeRfc3339;
+#[cfg(feature = "time")]
+use ::time::macros::format_description as time_format_description;
 #[cfg(feature = "url")]
 use ::url::Url;
 #[cfg(any(feature = "time", feature = "url"))]
@@ -68,13 +82,13 @@ pub(crate) fn validate_instant_year(year: i32) -> Result<(), ValueWireEncodeErro
 ///
 /// Returns a diagnostic for malformed, out-of-range, or leap-second input.
 #[cfg(feature = "time")]
-fn parse_instant(input: &str) -> Result<::time::UtcDateTime, String> {
+fn parse_instant(input: &str) -> Result<TimeUtcDateTime, String> {
     reject_leap_second(input, 17)?;
     if instant_offset_crosses_wire_year(input) {
         return Err("instant is outside the UTC range".to_owned());
     }
-    let parsed = ::time::OffsetDateTime::parse(input, &::time::format_description::well_known::Rfc3339)
-        .map_err(|error| error.to_string())?;
+    let parsed =
+        TimeOffsetDateTime::parse(input, &TimeRfc3339).map_err(|error| error.to_string())?;
     let utc = parsed
         .checked_to_utc()
         .ok_or_else(|| "instant is outside the UTC range".to_owned())?;
@@ -580,50 +594,57 @@ macro_rules! define_time_wire {
 define_time_wire!(
     date,
     date_vec,
-    [time::Date],
-    Date,
-    |input| Date::parse(input, &::time::macros::format_description!("[year]-[month]-[day]"))
-        .map_err(|error| error.to_string()),
-    |value: &Date| super::format_wire_date(value),
-    |value: &Date| super::format_wire_date(value)
+    [super::TimeDate],
+    TimeDate,
+    |input| {
+        TimeDate::parse(
+            input,
+            &super::time_format_description!("[year]-[month]-[day]"),
+        )
+        .map_err(|error| error.to_string())
+    },
+    |value: &TimeDate| super::format_wire_date(value),
+    |value: &TimeDate| super::format_wire_date(value)
 );
 
 #[cfg(feature = "time")]
 define_time_wire!(
     time,
     time_vec,
-    [time::Time],
-    Time,
+    [super::TimeOfDay],
+    TimeOfDay,
     |input| {
         super::reject_leap_second(input, 6)?;
-        Time::parse(
+        TimeOfDay::parse(
             input,
-            &::time::macros::format_description!("[hour padding:zero]:[minute]:[second][optional [.[subsecond]]]"),
+            &super::time_format_description!(
+                "[hour padding:zero]:[minute]:[second][optional [.[subsecond]]]"
+            ),
         )
         .map_err(|error| error.to_string())
     },
-    |value: &Time| super::format_wire_time(value),
-    |value: &Time| super::format_short_time(value)
+    |value: &TimeOfDay| super::format_wire_time(value),
+    |value: &TimeOfDay| super::format_short_time(value)
 );
 
 #[cfg(feature = "time")]
 define_time_wire!(
     datetime,
     datetime_vec,
-    [time::PrimitiveDateTime],
-    PrimitiveDateTime,
+    [super::TimePrimitiveDateTime],
+    TimePrimitiveDateTime,
     |input| {
         super::reject_leap_second(input, 17)?;
-        PrimitiveDateTime::parse(
+        TimePrimitiveDateTime::parse(
             input,
-            &::time::macros::format_description!(
+            &super::time_format_description!(
                 "[year]-[month]-[day]T[hour padding:zero]:[minute]:[second][optional [.[subsecond]]]"
             ),
         )
         .map_err(|error| error.to_string())
     },
-    |value: &PrimitiveDateTime| super::format_wire_datetime(value),
-    |value: &PrimitiveDateTime| super::format_short_datetime(value)
+    |value: &TimePrimitiveDateTime| super::format_wire_datetime(value),
+    |value: &TimePrimitiveDateTime| super::format_short_datetime(value)
 );
 
 /// Selects the canonical fractional precision for a nanosecond value.
@@ -663,12 +684,16 @@ pub(crate) fn fractional_digits(nanosecond: u32) -> Option<u8> {
 ///
 /// Returns the formatter error when the runtime value cannot be formatted.
 #[cfg(feature = "time")]
-pub(crate) fn format_wire_time(value: &::time::Time) -> Result<String, String> {
+pub(crate) fn format_wire_time(value: &TimeOfDay) -> Result<String, String> {
     let description = match fractional_digits(value.nanosecond()) {
-        None => ::time::macros::format_description!("[hour padding:zero]:[minute]:[second]"),
-        Some(3) => ::time::macros::format_description!("[hour padding:zero]:[minute]:[second].[subsecond digits:3]"),
-        Some(6) => ::time::macros::format_description!("[hour padding:zero]:[minute]:[second].[subsecond digits:6]"),
-        _ => ::time::macros::format_description!("[hour padding:zero]:[minute]:[second].[subsecond digits:9]"),
+        None => time_format_description!("[hour padding:zero]:[minute]:[second]"),
+        Some(3) => {
+            time_format_description!("[hour padding:zero]:[minute]:[second].[subsecond digits:3]")
+        }
+        Some(6) => {
+            time_format_description!("[hour padding:zero]:[minute]:[second].[subsecond digits:6]")
+        }
+        _ => time_format_description!("[hour padding:zero]:[minute]:[second].[subsecond digits:9]"),
     };
     value.format(&description).map_err(|error| error.to_string())
 }
@@ -688,12 +713,12 @@ pub(crate) fn format_wire_time(value: &::time::Time) -> Result<String, String> {
 ///
 /// Returns the formatter error if the runtime cannot represent the text.
 #[cfg(feature = "time")]
-fn format_short_time(value: &::time::Time) -> Result<String, String> {
+fn format_short_time(value: &TimeOfDay) -> Result<String, String> {
     if value.nanosecond() == 0 {
         return format_wire_time(value);
     }
     value
-        .format(&::time::macros::format_description!(
+        .format(&time_format_description!(
             "[hour padding:zero]:[minute]:[second][optional [.[subsecond]]]"
         ))
         .map_err(|error| error.to_string())
@@ -713,9 +738,9 @@ fn format_short_time(value: &::time::Time) -> Result<String, String> {
 ///
 /// Returns the formatter error when the runtime value cannot be formatted.
 #[cfg(feature = "time")]
-pub(crate) fn format_wire_date(value: &::time::Date) -> Result<String, String> {
+pub(crate) fn format_wire_date(value: &TimeDate) -> Result<String, String> {
     value
-        .format(&::time::macros::format_description!("[year]-[month]-[day]"))
+        .format(&time_format_description!("[year]-[month]-[day]"))
         .map_err(|error| error.to_string())
 }
 
@@ -734,16 +759,18 @@ pub(crate) fn format_wire_date(value: &::time::Date) -> Result<String, String> {
 ///
 /// Returns the formatter error when the runtime value cannot be formatted.
 #[cfg(feature = "time")]
-pub(crate) fn format_wire_datetime(value: &::time::PrimitiveDateTime) -> Result<String, String> {
+pub(crate) fn format_wire_datetime(value: &TimePrimitiveDateTime) -> Result<String, String> {
     let description = match fractional_digits(value.nanosecond()) {
-        None => ::time::macros::format_description!("[year]-[month]-[day]T[hour padding:zero]:[minute]:[second]"),
-        Some(3) => ::time::macros::format_description!(
+        None => {
+            time_format_description!("[year]-[month]-[day]T[hour padding:zero]:[minute]:[second]")
+        }
+        Some(3) => time_format_description!(
             "[year]-[month]-[day]T[hour padding:zero]:[minute]:[second].[subsecond digits:3]"
         ),
-        Some(6) => ::time::macros::format_description!(
+        Some(6) => time_format_description!(
             "[year]-[month]-[day]T[hour padding:zero]:[minute]:[second].[subsecond digits:6]"
         ),
-        _ => ::time::macros::format_description!(
+        _ => time_format_description!(
             "[year]-[month]-[day]T[hour padding:zero]:[minute]:[second].[subsecond digits:9]"
         ),
     };
@@ -765,12 +792,12 @@ pub(crate) fn format_wire_datetime(value: &::time::PrimitiveDateTime) -> Result<
 ///
 /// Returns the formatter error if the runtime cannot represent the text.
 #[cfg(feature = "time")]
-fn format_short_datetime(value: &::time::PrimitiveDateTime) -> Result<String, String> {
+fn format_short_datetime(value: &TimePrimitiveDateTime) -> Result<String, String> {
     if value.nanosecond() == 0 {
         return format_wire_datetime(value);
     }
     value
-        .format(&::time::macros::format_description!(
+        .format(&time_format_description!(
             "[year]-[month]-[day]T[hour padding:zero]:[minute]:[second][optional [.[subsecond]]]"
         ))
         .map_err(|error| error.to_string())
@@ -790,8 +817,8 @@ fn format_short_datetime(value: &::time::PrimitiveDateTime) -> Result<String, St
 ///
 /// Returns the formatter error when the runtime value cannot be formatted.
 #[cfg(feature = "time")]
-pub(crate) fn format_wire_instant(value: &::time::UtcDateTime) -> Result<String, String> {
-    let datetime = ::time::PrimitiveDateTime::new(value.date(), value.time());
+pub(crate) fn format_wire_instant(value: &TimeUtcDateTime) -> Result<String, String> {
+    let datetime = TimePrimitiveDateTime::new(value.date(), value.time());
     Ok(format_wire_datetime(&datetime)? + "Z")
 }
 
@@ -809,20 +836,21 @@ pub(crate) fn format_wire_instant(value: &::time::UtcDateTime) -> Result<String,
 ///
 /// Returns the formatter error if the runtime cannot represent the text.
 #[cfg(feature = "time")]
-fn format_short_instant(value: &::time::UtcDateTime) -> Result<String, String> {
-    format_short_datetime(&::time::PrimitiveDateTime::new(value.date(), value.time())).map(|text| text + "Z")
+fn format_short_instant(value: &TimeUtcDateTime) -> Result<String, String> {
+    format_short_datetime(&TimePrimitiveDateTime::new(value.date(), value.time()))
+        .map(|text| text + "Z")
 }
 
 #[cfg(feature = "time")]
 define_time_wire!(
     instant,
     instant_vec,
-    [time::UtcDateTime],
-    UtcDateTime,
+    [super::TimeUtcDateTime],
+    TimeUtcDateTime,
     super::parse_instant,
-    |value: &UtcDateTime| super::format_wire_instant(value),
-    |value: &UtcDateTime| super::format_short_instant(value),
-    serde::ser::Error => |value: &UtcDateTime| {
+    |value: &TimeUtcDateTime| super::format_wire_instant(value),
+    |value: &TimeUtcDateTime| super::format_short_instant(value),
+    serde::ser::Error => |value: &TimeUtcDateTime| {
         crate::wire::validate_instant_year(value.year())
     }
 );
