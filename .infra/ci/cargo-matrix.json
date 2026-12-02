@@ -240,6 +240,30 @@
       ]
     },
     {
+      "name": "natural-json-time",
+      "commands": [
+        "test"
+      ],
+      "defaultFeatures": false,
+      "features": [
+        "time",
+        "natural-json"
+      ]
+    },
+    {
+      "name": "natural-json-time-large-dates",
+      "commands": [
+        "test"
+      ],
+      "defaultFeatures": false,
+      "features": [
+        "time",
+        "natural-json",
+        "time/large-dates",
+        "large-dates"
+      ]
+    },
+    {
       "name": "natural-json-url",
       "commands": [
         "check",
