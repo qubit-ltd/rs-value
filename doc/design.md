@@ -440,7 +440,7 @@ declaration.
 | `json` | Materializes `Json` and enables bounded JSON Wire helpers and preflight |
 | `natural-json` | Convenience alias for `converter` plus `json`; enables Natural JSON projection |
 | `redact` | Enables policy-aware redacted views |
-| `all` | Enables every public feature family |
+| `all` | Enables the other listed public feature families, excluding `large-dates`; Cargo `--all-features` selects that alias |
 
 A producer and consumer exchanging a concrete optional payload must enable the
 same required type feature. A decoder without that feature rejects the payload
