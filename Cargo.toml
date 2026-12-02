@@ -87,6 +87,7 @@ required-features = ["big-decimal", "json"]
 [features]
 default = []
 time = ["dep:time", "qubit-datatype/time"]
+large-dates = ["time", "time/large-dates"]
 big-integer = [
     "dep:num-bigint",
     "qubit-datatype/big-integer",

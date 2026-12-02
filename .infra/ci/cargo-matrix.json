@@ -248,7 +248,8 @@
       "features": [
         "time",
         "natural-json",
-        "time/large-dates"
+        "time/large-dates",
+        "large-dates"
       ]
     },
     {

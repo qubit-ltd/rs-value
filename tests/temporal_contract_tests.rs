@@ -533,8 +533,10 @@ fn test_natural_projection_accepts_extended_runtime_years() {
         json!("-0001-01-02 00:00:00 UTC")
     );
 
-    let expanded_date_text = r#"{"version":1,"value":{"scalar":{"date":"+10000-01-02"}}}"#;
-    if let Ok(date) = Date::from_calendar_date(10_000, Month::January, 2) {
+    #[cfg(feature = "large-dates")]
+    {
+        let date = Date::from_calendar_date(10_000, Month::January, 2)
+            .expect("large-dates explicitly enables the expanded runtime date domain");
         let date_container = ValueContainer::Scalar(Value::Date(date));
         let date_wire = ValueWireV1::try_from(date_container).expect("large date has a V1 value");
         let encoded_date =
@@ -554,7 +556,16 @@ fn test_natural_projection_accepts_extended_runtime_years() {
             Value::Instant(instant).to_json_value().unwrap(),
             json!("+10000-01-02 00:00:00 UTC")
         );
-    } else {
+    }
+
+    #[cfg(not(feature = "large-dates"))]
+    {
+        assert!(
+            Date::from_calendar_date(10_000, Month::January, 2).is_err(),
+            "the default date domain must reject year 10000"
+        );
+        let expanded_date_text =
+            r#"{"version":1,"value":{"scalar":{"date":"+10000-01-02"}}}"#;
         assert!(
             ValueWireV1::decode_json_slice(expanded_date_text.as_bytes()).is_err(),
             "the default date domain must reject an expanded Wire date"
