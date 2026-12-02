@@ -45,7 +45,8 @@ use crate::ValueContainer;
 /// `1.00` (coefficient/scale `10`/`1` and `100`/`2`). Wire bytes used for a
 /// digest or cache key therefore identify a representation rather than an
 /// `Eq` equivalence class. Other Serde formats may represent this DTO, but
-/// their bytes are outside this stability contract. See the [crate documentation](crate).
+/// their bytes are outside this stability contract. See the [crate
+/// documentation](crate).
 ///
 /// V1 is closed: existing tags, shapes, and payload representations cannot
 /// change, and future runtime data types require a new wire version instead

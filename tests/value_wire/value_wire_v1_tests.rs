@@ -522,16 +522,8 @@ fn test_wire_bytes_preserve_signed_zero_across_shapes_and_public_writers() {
             assert_eq!(positive, negative, "Rust Eq normalizes signed zero");
             let positive_wire = ValueWireV1::try_from(positive).unwrap();
             let negative_wire = ValueWireV1::try_from(negative).unwrap();
-            let positive_scalar = concat!(
-                r#"{"version":1,"value":{"scalar":{""#,
-                $tag,
-                r#"":0.0}}}"#
-            );
-            let negative_scalar = concat!(
-                r#"{"version":1,"value":{"scalar":{""#,
-                $tag,
-                r#"":-0.0}}}"#
-            );
+            let positive_scalar = concat!(r#"{"version":1,"value":{"scalar":{""#, $tag, r#"":0.0}}}"#);
+            let negative_scalar = concat!(r#"{"version":1,"value":{"scalar":{""#, $tag, r#"":-0.0}}}"#);
             assert_eq!(positive_wire.to_json_vec().unwrap(), positive_scalar.as_bytes());
             assert_eq!(negative_wire.to_json_vec().unwrap(), negative_scalar.as_bytes());
 
@@ -573,19 +565,14 @@ fn test_wire_bytes_preserve_signed_zero_across_shapes_and_public_writers() {
 
             let positive_values = MultiValues::new([0.0 as $number]);
             let negative_values = MultiValues::new([-0.0 as $number]);
-            assert_eq!(positive_values, negative_values, "single-item collection Eq normalizes signed zero");
+            assert_eq!(
+                positive_values, negative_values,
+                "single-item collection Eq normalizes signed zero"
+            );
             let positive_wire = ValueWireV1::try_from(positive_values).unwrap();
             let negative_wire = ValueWireV1::try_from(negative_values).unwrap();
-            let positive_collection = concat!(
-                r#"{"version":1,"value":{"collection":{""#,
-                $tag,
-                r#"":[0.0]}}}"#
-            );
-            let negative_collection = concat!(
-                r#"{"version":1,"value":{"collection":{""#,
-                $tag,
-                r#"":[-0.0]}}}"#
-            );
+            let positive_collection = concat!(r#"{"version":1,"value":{"collection":{""#, $tag, r#"":[0.0]}}}"#);
+            let negative_collection = concat!(r#"{"version":1,"value":{"collection":{""#, $tag, r#"":[-0.0]}}}"#);
             assert_eq!(positive_wire.to_json_vec().unwrap(), positive_collection.as_bytes());
             assert_eq!(negative_wire.to_json_vec().unwrap(), negative_collection.as_bytes());
         }};
@@ -628,7 +615,10 @@ fn test_wire_bytes_preserve_big_decimal_representation_across_shapes() {
 
     let one_values = MultiValues::new([one_decimal]);
     let two_values = MultiValues::new([two_decimals]);
-    assert_eq!(one_values, two_values, "single-item BigDecimal collection Eq is numeric");
+    assert_eq!(
+        one_values, two_values,
+        "single-item BigDecimal collection Eq is numeric"
+    );
     let one_wire = ValueWireV1::try_from(one_values).unwrap();
     let two_wire = ValueWireV1::try_from(two_values).unwrap();
     let one_bytes = one_wire.to_json_vec().unwrap();
