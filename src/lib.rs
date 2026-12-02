@@ -39,41 +39,35 @@
 //!   zero.
 //! - Generic `set` replaces a value infallibly; [`MultiValues::add`] remains
 //!   fallible because appended values must have the same data type.
-//! - Serde uses the strict, type-preserving [`ValueWireV1`] envelope. Its
-//!   canonical JSON representation is byte-stable for the same value under the
-//!   supported `serde_json` version and configuration. String-map keys and
-//!   nested JSON object keys are emitted in lexicographic order. Other Serde
-//!   formats are supported as representations, but are outside this byte-level
-//!   stability contract. With the `natural-json` feature, `to_json_value`
-//!   provides a separate natural JSON projection with the same ordering.
-//! - Version one rejects legacy bare enum representations such as
-//!   `{"Int32":42}`. A standalone V1 document uses the versioned envelope with
-//!   nested `scalar` or `collection` and lowercase type tags.
-//! - Non-finite floats may exist in memory, but V1 Serde and natural JSON
-//!   reject them because JSON has no `NaN` or infinity number literals.
-//! - JSON numbers follow `qubit-json`'s explicit range contract: negative
+//! - Serde entry points are explicit. Runtime containers such as [`Value`],
+//!   [`MultiValues`], and [`ValueContainer`] do not implement Serde directly;
+//!   convert them to [`ValueWireV1`] for a versioned envelope or
+//!   [`ValueWirePayloadV1`] for an embedded, unversioned payload. These explicit
+//!   DTOs define a type-preserving representation whose canonical JSON bytes
+//!   are stable for the same value under the supported `serde_json` version
+//!   and configuration. String-map keys and nested JSON object keys are sorted
+//!   lexicographically. Other Serde formats are representations outside this
+//!   byte stability contract. Legacy bare enum forms are rejected.
+//! - [`ValueWireV1Seed`] and [`ValueWirePayloadV1Seed`] serve generic Serde
+//!   decoders: the envelope seed keeps fixed safe diagnostics, while the
+//!   payload seed preserves the supplied deserializer's errors. Named wrappers
+//!   have their own Serde implementations and do not inherit the bounded JSON
+//!   version-dispatch guarantee. For standalone input, use the bounded JSON
+//!   helpers on [`ValueWireV1`]: they validate the complete document and limits
+//!   before dispatching the version, and identify supported-width future
+//!   versions as `UnsupportedVersion`.
+//! - With `natural-json`, or with both `converter` and `json`,
+//!   `to_json_value` provides a separate natural JSON projection with sorted
+//!   object keys. Non-finite floats are rejected by both JSON representations.
+//!   JSON numbers follow `qubit-json`'s explicit range contract: negative
 //!   integers fit `i64`, non-negative integers fit `u64`, and fractional or
-//!   exponential values must be finite `f64`. Wider exact values use the
-//!   crate's explicit string-based integer and decimal wire representations.
-//!   [`ValueWireV1`] additionally requires each runtime JSON number to round
-//!   trip to the same `serde_json::Number`; with `arbitrary_precision`, a
-//!   nonstandard or over-precise representation is rejected rather than
-//!   silently changing JSON identity. Natural JSON projection performs the
-//!   range check while retaining an accepted original `Number`, so a successful
-//!   projection does not imply that Wire V1 accepts that number.
-//! - Runtime containers such as [`Value`], [`MultiValues`], and
-//!   [`ValueContainer`] do not implement Serde directly. Convert them to
-//!   [`ValueWireV1`] for a versioned document or [`ValueWirePayloadV1`] for an
-//!   embedded payload. For a natural `serde_json::Value` projection, enable
-//!   `natural-json` or both `converter` and `json`.
-//! - Use the bounded JSON decode helpers on [`ValueWireV1`] for standalone
-//!   input: they check the complete document and resource limits before
-//!   dispatching the version, and report a supported-width future version as
-//!   `UnsupportedVersion`. [`ValueWireV1Seed`] and [`ValueWirePayloadV1Seed`]
-//!   serve generic Serde decoders; the envelope seed keeps fixed safe
-//!   diagnostics, while the unversioned payload seed preserves the supplied
-//!   deserializer's errors. Named wrappers have their own Serde implementations
-//!   and do not inherit the bounded JSON version guarantee.
+//!   exponential values must be finite `f64`. Wider exact values use explicit
+//!   string-based integer and decimal wire representations. Wire V1 also
+//!   requires runtime JSON numbers to round trip to the same
+//!   `serde_json::Number`; with `arbitrary_precision`, nonstandard or over-
+//!   precise forms are rejected rather than silently changing JSON identity.
+//!   Natural JSON projection range-checks while retaining an accepted original
+//!   `Number`, so successful projection does not imply Wire V1 acceptance.
 //!
 //! # Usage Examples
 //!

@@ -294,7 +294,10 @@ Instant input must use a four-digit year and uppercase `Z`; offsets and
 out-of-range UTC years return decode errors.
 
 Date and DateTime use the current `time` crate date domain: years -9999 through
-9999 by default, or -999999 through 999999 when `time/large-dates` is enabled.
+9999 by default, or -999999 through 999999 when `time/large-dates` is
+enabled. The crate feature `large-dates` forwards to it; dependency feature
+unification can enable it too. The named `all` feature omits this alias, while
+Cargo `--all-features` selects it.
 The `[year]-[month]-[day]` form preserves the crate's signed and expanded year
 spelling. They do not widen that domain implicitly. Natural JSON is a presentation projection and can
 format the complete year domain supported by the current runtime; its
@@ -304,9 +307,11 @@ To migrate historical temporal documents, use the old reader based on
 `709fb740044d326f77a58b2db4b9ccaf77910ff4` and the old schema to identify
 original fields. Keep an application-owned, versioned migration manifest that
 records each original document or field and its location. Validate every
-precisely representable value with the new reader before replacing it. For
-dates outside the default date domain, evaluate `time/large-dates` in the
-final consumer and validate the whole range there. Preserve leap-second text
+precisely representable value with the new reader before replacing it. For dates outside the default date domain, enable `qubit-value/large-dates`
+(which forwards to `time/large-dates`) or account for dependency feature
+unification, then validate the whole range in the final consumer. The named
+`all` feature omits this alias; Cargo `--all-features` selects it. Wire Instant
+continues to require four-digit UTC years. Preserve leap-second text
 or convert it only under an explicit application rule. By default, stop the
 replacement when a value cannot be imported exactly; retain the original data
 so the migration can be retried after the application chooses a policy.
@@ -427,6 +432,7 @@ declaration.
 | --- | --- |
 | `converter` | Enables policy-based scalar and collection conversion |
 | `time` | Materializes `Date`, `Time`, `DateTime`, and `Instant` |
+| `large-dates` | Forwards to `time/large-dates`; feature unification can also widen the `Date` and `DateTime` domain. Wire `Instant` remains limited to UTC years `0000..9999` |
 | `big-integer` | Materializes `BigInteger` |
 | `big-decimal` | Materializes `BigDecimal` and its bounded Wire form |
 | `big-number` | Compatibility alias for both big-number features |

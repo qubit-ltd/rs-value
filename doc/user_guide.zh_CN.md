@@ -155,6 +155,7 @@ time = { version = "^0.3", features = ["parsing"] }
 | --- | --- |
 | `converter` | `Value::to`、`MultiValues::to_list` 等转换 API |
 | `time` | `Date`、`Time`、`DateTime` 和 `Instant` |
+| `large-dates` | 转发到 `time/large-dates`，扩展 `Date` 和 `DateTime` 的日期域；依赖 feature 统一也可能扩展该域。Wire `Instant` 仍限于 UTC 年份 `0000..9999` |
 | `big-integer` | `BigInteger` |
 | `big-decimal` | `BigDecimal` |
 | `big-number` | `big-integer` 与 `big-decimal` 的兼容别名 |
@@ -167,6 +168,10 @@ time = { version = "^0.3", features = ["parsing"] }
 当具体值在不同构建之间交换时，生产方和消费方必须对所需 feature 达成一致。没有启用
 `time` 的构建仍可以理解 `Unset(DataType::Date)` 这样的声明，但无法物化具体 `Date`
 payload。
+
+命名 feature `all` 不会启用 `large-dates`。Cargo `--all-features` 会选择
+所有已声明 feature，包括 `large-dates`；其他依赖也可能通过 feature 统一
+扩展共享的 `time` 日期域。
 
 ## 支持的 `DataType`
 
@@ -698,7 +703,9 @@ assert_eq!(restored.data_type(), qubit_datatype::DataType::UInt64);
   `InstantYearOutOfRange`。这是对过去可编码、却无法解码的值收紧兼容范围；此类值应保留在内存中，
   或使用应用显式版本化的格式，普通四位数年份不变。
 
-迁移旧 Wire 数据时，先用旧 reader 按旧 schema 读取，并在应用级、带版本的迁移清单中记录原始文档（或字段）及其位置。当前 reader 能精确表示的值须先验证，再替换；扩展年份可评估在最终消费程序统一启用 `time/large-dates`。闰秒应保留原文，或由应用明确选择有损转换。默认遇到无法精确导入的值就停止替换，并保留原数据以便重试。
+迁移旧 Wire 数据时，先用旧 reader 按旧 schema 读取，并在应用级、带版本的迁移清单中记录原始文档（或字段）及其位置。当前 reader 能精确表示的值须先验证，再替换。扩展年份可在最终消费程序启用 `qubit-value/large-dates`（它会转发到 `time/large-dates`），或确认其他依赖已统一该 feature，再验证完整范围。命名 `all` 不会启用此别名，Cargo `--all-features` 会启用。Wire Instant 仍限于四位 UTC 年份。
+
+闰秒应保留原文，或由应用明确选择有损转换。默认遇到无法精确导入的值就停止替换，并保留原数据以便重试。
 
 - `Float32` 和 `Float64` 可以在内存中保存非有限值，但 V1 会拒绝 NaN 和无穷，因为 JSON 没有
   对应的数字字面量。

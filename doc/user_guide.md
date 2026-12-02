@@ -163,6 +163,7 @@ application:
 | --- | --- |
 | `converter` | `Value::to`, `MultiValues::to_list`, and related conversion APIs |
 | `time` | `Date`, `Time`, `DateTime`, and `Instant` |
+| `large-dates` | Forwards to `time/large-dates`, widening the `Date` and `DateTime` domain; dependency feature unification can also widen it. Wire `Instant` remains limited to UTC years `0000..9999` |
 | `big-integer` | `BigInteger` |
 | `big-decimal` | `BigDecimal` |
 | `big-number` | Compatibility alias for `big-integer` and `big-decimal` |
@@ -176,6 +177,10 @@ When exchanging concrete values between builds, the producer and consumer must
 agree on the features needed by those values. A build without `time` can
 still understand an unset declaration such as `Unset(DataType::Date)`, but it
 cannot materialize a concrete `Date` payload.
+
+The named `all` feature does not enable `large-dates`. Cargo `--all-features`
+selects every declared feature, including `large-dates`; another dependency may
+also widen the shared `time` date domain through feature unification.
 
 ## Supported `DataType` values
 
@@ -561,7 +566,11 @@ years need no migration.
 For stored data produced by older versions, first use the older reader to inventory
 values and preserve each raw document or field and its location in a versioned
 application migration manifest. Validate values that the current reader can represent
-before replacing them. Evaluate `time/large-dates` for extended calendar years. Keep
+before replacing them. For extended calendar years, enable
+`qubit-value/large-dates` (which forwards to `time/large-dates`) or account for
+that feature being unified by another dependency, then validate the full range in
+the final consumer. The named `all` feature does not enable this alias; Cargo
+`--all-features` selects it. Keep
 leap-second values in their original form or convert them only under an explicit
 application rule. Stop the migration by default when an exact import is impossible,
 and retain the original data for a later retry.

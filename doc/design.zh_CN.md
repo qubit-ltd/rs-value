@@ -209,14 +209,16 @@ Time、DateTime 和 Instant 写入使用稳定的小数规则：整秒省略小�
 形式和 UTC 年份越界都会返回解码错误。
 
 Date 与 DateTime 使用当前 `time` crate 的日期域：默认年份范围为 -9999 至 9999；启用
-`time/large-dates` 后为 -999999 至 999999。`[year]-[month]-[day]` 格式保留 crate 的符号和扩展年份
+`time/large-dates` 后为 -999999 至 999999。crate feature `large-dates` 会转发到该依赖
+feature，依赖统一也可能启用它。命名 `all` 不包含此别名，而 Cargo
+`--all-features` 会选择它。`[year]-[month]-[day]` 格式保留 crate 的符号和扩展年份
 拼写，不会隐式放宽日期域。自然 JSON 属于展示投影，可格式化当前运行时支持的完整年份范围；日期时间分隔符
 仍为空格，Instant 后缀仍为 ` UTC`。
 
 迁移历史 temporal 文档时，使用基于旧提交
 `709fb740044d326f77a58b2db4b9ccaf77910ff4` 的 reader 和旧 schema 定位原始字段。保留应用自有、带版本的
 迁移清单，记录每份原始文档或字段及其位置。替换前先用新 reader 验证每个可精确表示的值。对默认日期
-域之外的日期，先在最终消费程序中评估 `time/large-dates` 并验证完整范围。保留闰秒文本，或仅按明确的
+域之外的日期，可在最终消费程序启用 `qubit-value/large-dates`（它会转发到 `time/large-dates`），或确认依赖 feature 统一，再验证完整范围。命名 `all` 不会启用此别名，Cargo `--all-features` 会启用。Wire Instant 仍要求四位 UTC 年份。保留闰秒文本，或仅按明确的
 应用规则转换。默认遇到无法精确导入的值时停止替换，并保留原数据，以便应用选择策略后重试。
 
 独立 V1 文档包含数字 `version` 字段和一个 typed `value`；嵌入式 payload 只省略外层版本
@@ -319,6 +321,7 @@ session 前执行一次新的保守 payload preflight。最终 session 仍会权
 | --- | --- |
 | `converter` | 启用按策略转换标量和集合 |
 | `time` | 物化 `Date`、`Time`、`DateTime` 和 `Instant` |
+| `large-dates` | 转发到 `time/large-dates`；依赖 feature 统一也可能扩展 `Date` 和 `DateTime` 的日期域。Wire `Instant` 仍限于 UTC 年份 `0000..9999` |
 | `big-integer` | 物化 `BigInteger` |
 | `big-decimal` | 物化 `BigDecimal` 及其有界 Wire 表示 |
 | `big-number` | 同时启用两个大数 feature 的兼容别名 |
