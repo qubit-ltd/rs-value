@@ -37,6 +37,8 @@ use qubit_budget::json::JsonResource;
 use qubit_budget::json::JsonValueLimits;
 use qubit_value::Value;
 use serde_json::Map;
+#[cfg(feature = "json")]
+use serde_json::Number;
 use serde_json::Value as JsonValue;
 use serde_json::json;
 
@@ -80,18 +82,14 @@ fn test_hash_json_root_leaf_write_sequence() {
         (JsonValue::Bool(true), 1_u8, Some(JsonValue::Bool(true))),
         (json!(42), 2_u8, Some(json!(42))),
         (
-            JsonValue::Number(serde_json::Number::from_f64(42.5).expect("finite float")),
+            JsonValue::Number(Number::from_f64(42.5).expect("finite float")),
             2_u8,
-            Some(JsonValue::Number(
-                serde_json::Number::from_f64(42.5).expect("finite float"),
-            )),
+            Some(JsonValue::Number(Number::from_f64(42.5).expect("finite float"))),
         ),
         (
-            JsonValue::Number(serde_json::Number::from_f64(-0.0).expect("finite signed zero")),
+            JsonValue::Number(Number::from_f64(-0.0).expect("finite signed zero")),
             2_u8,
-            Some(JsonValue::Number(
-                serde_json::Number::from_f64(-0.0).expect("finite signed zero"),
-            )),
+            Some(JsonValue::Number(Number::from_f64(-0.0).expect("finite signed zero"))),
         ),
         (json!("leaf"), 3_u8, Some(json!("leaf"))),
     ];

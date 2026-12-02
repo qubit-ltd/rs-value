@@ -2272,70 +2272,70 @@ impl MultiValues {
 
     #[cfg(feature = "time")]
     impl_get_first_value! {
-        #[cfg_attr(docsrs, doc(cfg(feature = "time")))]
         /// Get the first date value
         ///
         /// # Returns
         ///
         /// If types match and a value exists, returns the first date value; see `# Errors`.
+        #[cfg_attr(docsrs, doc(cfg(feature = "time")))]
         copy: get_first_date, Date, Date, DataType::Date
     }
 
     #[cfg(feature = "time")]
     impl_get_first_value! {
-        #[cfg_attr(docsrs, doc(cfg(feature = "time")))]
         /// Get the first time value
         ///
         /// # Returns
         ///
         /// If types match and a value exists, returns the first time value; see `# Errors`.
+        #[cfg_attr(docsrs, doc(cfg(feature = "time")))]
         copy: get_first_time, Time, Time, DataType::Time
     }
 
     #[cfg(feature = "time")]
     impl_get_first_value! {
-        #[cfg_attr(docsrs, doc(cfg(feature = "time")))]
         /// Get the first datetime value
         ///
         /// # Returns
         ///
         /// If types match and a value exists, returns the first datetime value; see `# Errors`.
+        #[cfg_attr(docsrs, doc(cfg(feature = "time")))]
         copy: get_first_datetime, DateTime, PrimitiveDateTime, DataType::DateTime
     }
 
     #[cfg(feature = "time")]
     impl_get_first_value! {
-        #[cfg_attr(docsrs, doc(cfg(feature = "time")))]
         /// Get the first UTC instant value
         ///
         /// # Returns
         ///
         /// If types match and a value exists, returns the first UTC instant
         /// value; see `# Errors`.
+        #[cfg_attr(docsrs, doc(cfg(feature = "time")))]
         copy: get_first_instant, Instant, UtcDateTime, DataType::Instant
     }
 
     #[cfg(feature = "big-integer")]
     impl_get_first_value! {
-        #[cfg_attr(docsrs, doc(cfg(feature = "big-integer")))]
         /// Get the first big integer value
         ///
         /// # Returns
         ///
         /// If types match and a value exists, returns the first big integer
         /// value; see `# Errors`.
+        #[cfg_attr(docsrs, doc(cfg(feature = "big-integer")))]
         ref: get_first_biginteger, BigInteger, BigInt, DataType::BigInteger, |v: &BigInt| v.clone()
     }
 
     #[cfg(feature = "big-decimal")]
     impl_get_first_value! {
-        #[cfg_attr(docsrs, doc(cfg(feature = "big-decimal")))]
         /// Get the first big decimal value
         ///
         /// # Returns
         ///
         /// If types match and a value exists, returns the first big decimal
         /// value; see `# Errors`.
+        #[cfg_attr(docsrs, doc(cfg(feature = "big-decimal")))]
         ref: get_first_bigdecimal, BigDecimal, BigDecimal, DataType::BigDecimal, |v: &BigDecimal| v.clone()
     }
 
@@ -2350,12 +2350,12 @@ impl MultiValues {
 
     #[cfg(feature = "url")]
     impl_get_first_value! {
-        #[cfg_attr(docsrs, doc(cfg(feature = "url")))]
         /// Get the first Url value
         ///
         /// # Returns
         ///
         /// A clone of the first URL when the stored type matches.
+        #[cfg_attr(docsrs, doc(cfg(feature = "url")))]
         ref: get_first_url, Url, Url, DataType::Url, |v: &Url| v.clone()
     }
 
@@ -2370,12 +2370,12 @@ impl MultiValues {
 
     #[cfg(feature = "json")]
     impl_get_first_value! {
-        #[cfg_attr(docsrs, doc(cfg(feature = "json")))]
         /// Get the first Json value
         ///
         /// # Returns
         ///
         /// A clone of the first JSON value when the stored type matches.
+        #[cfg_attr(docsrs, doc(cfg(feature = "json")))]
         ref: get_first_json, Json, JsonValue, DataType::Json, |v: &JsonValue| v.clone()
     }
 
@@ -2530,67 +2530,67 @@ impl MultiValues {
 
     #[cfg(feature = "time")]
     impl_get_multi_values! {
-        #[cfg_attr(docsrs, doc(cfg(feature = "time")))]
         /// Get reference to all date values
         ///
         /// # Returns
         ///
         /// If types match, returns a reference to the date value array; see `# Errors`.
+        #[cfg_attr(docsrs, doc(cfg(feature = "time")))]
         slice: get_dates, Date, Date, DataType::Date
     }
 
     #[cfg(feature = "time")]
     impl_get_multi_values! {
-        #[cfg_attr(docsrs, doc(cfg(feature = "time")))]
         /// Get reference to all time values
         ///
         /// # Returns
         ///
         /// If types match, returns a reference to the time value array; see `# Errors`.
+        #[cfg_attr(docsrs, doc(cfg(feature = "time")))]
         slice: get_times, Time, Time, DataType::Time
     }
 
     #[cfg(feature = "time")]
     impl_get_multi_values! {
-        #[cfg_attr(docsrs, doc(cfg(feature = "time")))]
         /// Get reference to all datetime values
         ///
         /// # Returns
         ///
         /// If types match, returns a reference to the datetime value array; see `# Errors`.
+        #[cfg_attr(docsrs, doc(cfg(feature = "time")))]
         slice: get_datetimes, DateTime, PrimitiveDateTime, DataType::DateTime
     }
 
     #[cfg(feature = "time")]
     impl_get_multi_values! {
-        #[cfg_attr(docsrs, doc(cfg(feature = "time")))]
         /// Get reference to all UTC instant values
         ///
         /// # Returns
         ///
         /// If types match, returns a reference to the UTC instant value array; see `# Errors`.
+        #[cfg_attr(docsrs, doc(cfg(feature = "time")))]
         slice: get_instants, Instant, UtcDateTime, DataType::Instant
     }
 
     #[cfg(feature = "big-integer")]
     impl_get_multi_values! {
-        #[cfg_attr(docsrs, doc(cfg(feature = "big-integer")))]
         /// Get reference to all big integers
         ///
         /// # Returns
         ///
         /// If types match, returns a reference to the big integer array; see `# Errors`.
+        #[cfg_attr(docsrs, doc(cfg(feature = "big-integer")))]
         vec: get_bigintegers, BigInteger, BigInt, DataType::BigInteger
     }
 
     #[cfg(feature = "big-decimal")]
     impl_get_multi_values! {
-        #[cfg_attr(docsrs, doc(cfg(feature = "big-decimal")))]
         /// Get reference to all big decimals
         ///
         /// # Returns
         ///
         /// If types match, returns a reference to the big decimal array; see `# Errors`.
+        #[cfg_attr(docsrs, doc(cfg(feature = "big-decimal")))]
         vec: get_bigdecimals, BigDecimal, BigDecimal, DataType::BigDecimal
     }
 
@@ -2605,13 +2605,13 @@ impl MultiValues {
 
     #[cfg(feature = "url")]
     impl_get_multi_values! {
-        #[cfg_attr(docsrs, doc(cfg(feature = "url")))]
         /// Get reference to all Url values
         ///
         /// # Returns
         ///
         /// A borrowed slice containing all stored URLs. The slice borrows from this
         /// collection; no elements are cloned.
+        #[cfg_attr(docsrs, doc(cfg(feature = "url")))]
         vec: get_urls, Url, Url, DataType::Url
     }
 
@@ -2627,13 +2627,13 @@ impl MultiValues {
 
     #[cfg(feature = "json")]
     impl_get_multi_values! {
-        #[cfg_attr(docsrs, doc(cfg(feature = "json")))]
         /// Get reference to all Json values
         ///
         /// # Returns
         ///
         /// A borrowed slice containing all stored JSON values. The slice borrows from
         /// this collection; no JSON trees are cloned.
+        #[cfg_attr(docsrs, doc(cfg(feature = "json")))]
         vec: get_jsons, Json, JsonValue, DataType::Json
     }
 }

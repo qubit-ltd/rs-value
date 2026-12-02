@@ -1355,51 +1355,50 @@ impl Value {
 
     #[cfg(feature = "time")]
     impl_get_value! {
-        #[cfg_attr(docsrs, doc(cfg(feature = "time")))]
         /// Get date value
         ///
         /// # Returns
         ///
         /// If types match, returns the date value; see `# Errors`.
+        #[cfg_attr(docsrs, doc(cfg(feature = "time")))]
         copy: get_date, Date, Date, DataType::Date
     }
 
     #[cfg(feature = "time")]
     impl_get_value! {
-        #[cfg_attr(docsrs, doc(cfg(feature = "time")))]
         /// Get time value
         ///
         /// # Returns
         ///
         /// If types match, returns the time value; see `# Errors`.
+        #[cfg_attr(docsrs, doc(cfg(feature = "time")))]
         copy: get_time, Time, Time, DataType::Time
     }
 
     #[cfg(feature = "time")]
     impl_get_value! {
-        #[cfg_attr(docsrs, doc(cfg(feature = "time")))]
         /// Get datetime value
         ///
         /// # Returns
         ///
         /// If types match, returns the datetime value; see `# Errors`.
+        #[cfg_attr(docsrs, doc(cfg(feature = "time")))]
         copy: get_datetime, DateTime, PrimitiveDateTime, DataType::DateTime
     }
 
     #[cfg(feature = "time")]
     impl_get_value! {
-        #[cfg_attr(docsrs, doc(cfg(feature = "time")))]
         /// Get UTC instant value
         ///
         /// # Returns
         ///
         /// If types match, returns the UTC instant value; see `# Errors`.
+        #[cfg_attr(docsrs, doc(cfg(feature = "time")))]
         copy: get_instant, Instant, UtcDateTime, DataType::Instant
     }
 
     #[cfg(feature = "big-integer")]
     impl_get_value! {
-        #[cfg_attr(docsrs, doc(cfg(feature = "big-integer")))]
         /// Get big integer value.
         ///
         /// This method returns a cloned [`BigInt`]. Use
@@ -1419,12 +1418,12 @@ impl Value {
         /// let value = Value::BigInteger(BigInt::from(123456789));
         /// assert_eq!(value.get_biginteger().unwrap(), BigInt::from(123456789));
         /// ```
+        #[cfg_attr(docsrs, doc(cfg(feature = "big-integer")))]
         ref: get_biginteger, BigInteger, BigInt, DataType::BigInteger, |v: &BigInt| v.clone()
     }
 
     #[cfg(feature = "big-decimal")]
     impl_get_value! {
-        #[cfg_attr(docsrs, doc(cfg(feature = "big-decimal")))]
         /// Get big decimal value.
         ///
         /// This method returns a cloned [`BigDecimal`]. Use
@@ -1447,6 +1446,7 @@ impl Value {
         /// let value = Value::BigDecimal(bd.clone());
         /// assert_eq!(value.get_bigdecimal().unwrap(), bd);
         /// ```
+        #[cfg_attr(docsrs, doc(cfg(feature = "big-decimal")))]
         ref: get_bigdecimal, BigDecimal, BigDecimal, DataType::BigDecimal, |v: &BigDecimal| v.clone()
     }
 
@@ -1461,7 +1461,6 @@ impl Value {
 
     #[cfg(feature = "url")]
     impl_get_value! {
-        #[cfg_attr(docsrs, doc(cfg(feature = "url")))]
         /// Get URL value.
         ///
         /// This method returns a cloned [`Url`]. Use [`Value::get_url_ref`] to
@@ -1470,6 +1469,7 @@ impl Value {
         /// # Returns
         ///
         /// If types match, returns the URL value; see `# Errors`.
+        #[cfg_attr(docsrs, doc(cfg(feature = "url")))]
         ref: get_url, Url, Url, DataType::Url, Url::clone
     }
 
@@ -1489,7 +1489,6 @@ impl Value {
 
     #[cfg(feature = "json")]
     impl_get_value! {
-        #[cfg_attr(docsrs, doc(cfg(feature = "json")))]
         /// Get JSON value.
         ///
         /// This method returns a cloned [`serde_json::Value`]. Use
@@ -1498,6 +1497,7 @@ impl Value {
         /// # Returns
         ///
         /// If types match, returns the JSON value; see `# Errors`.
+        #[cfg_attr(docsrs, doc(cfg(feature = "json")))]
         ref: get_json, Json, JsonValue, DataType::Json,
             |v: &JsonValue| v.clone()
     }

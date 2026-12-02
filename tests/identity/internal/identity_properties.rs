@@ -16,6 +16,7 @@ use std::hash::Hasher;
 
 use bigdecimal::BigDecimal;
 use num_bigint::BigInt;
+use num_bigint::Sign;
 use qubit_value::MultiValues;
 use qubit_value::Value;
 use qubit_value::ValueContainer;
@@ -172,7 +173,7 @@ fn check_float64(bits: u64) {
 }
 
 fn check_decimal(cursor: &mut Cursor<'_>) {
-    let coefficient = BigInt::from_bytes_be(num_bigint::Sign::Plus, &cursor.take(256));
+    let coefficient = BigInt::from_bytes_be(Sign::Plus, &cursor.take(256));
     let coefficient = if cursor.next_u8() & 1 == 0 {
         coefficient
     } else {

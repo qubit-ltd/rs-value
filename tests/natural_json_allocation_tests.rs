@@ -15,6 +15,7 @@ use std::cell::Cell;
 use std::collections::HashMap;
 
 use qubit_value::Value;
+use serde_json::Map;
 use serde_json::Value as JsonValue;
 
 struct CountingAllocator;
@@ -154,14 +155,14 @@ fn direct_output_reference(size: usize) -> (JsonValue, Reading) {
 }
 
 fn object_backend_is_ordered() -> bool {
-    let mut map = serde_json::Map::new();
+    let mut map = Map::new();
     map.insert("z".to_owned(), JsonValue::Null);
     map.insert("a".to_owned(), JsonValue::Null);
     map.keys().next().is_some_and(|key| key == "a")
 }
 
 fn object_fixture(size: usize) -> (JsonValue, Value) {
-    let mut source = serde_json::Map::with_capacity(size);
+    let mut source = Map::with_capacity(size);
     for index in 0..size {
         source.insert(format!("key-{index:04}"), JsonValue::Bool(true));
     }
@@ -177,7 +178,7 @@ fn string_map_fixture(size: usize) -> HashMap<String, String> {
 
 fn direct_string_map_reference(source: &HashMap<String, String>) -> (JsonValue, Reading) {
     measured(|| {
-        let mut output = serde_json::Map::with_capacity(source.len());
+        let mut output = Map::with_capacity(source.len());
         for (key, value) in source {
             output.insert(key.clone(), JsonValue::String(value.clone()));
         }
@@ -191,7 +192,7 @@ fn direct_object_reference(source: &JsonValue) -> (JsonValue, Reading) {
         unreachable!()
     };
     measured(|| {
-        let mut output = serde_json::Map::with_capacity(entries.len());
+        let mut output = Map::with_capacity(entries.len());
         for (key, value) in entries {
             output.insert(key.clone(), value.clone());
         }

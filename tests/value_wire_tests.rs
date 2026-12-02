@@ -26,6 +26,8 @@ use qubit_value::ValueContainer;
 use qubit_value::ValueWireEncodeError;
 use qubit_value::ValueWirePayloadRefV1;
 use qubit_value::ValueWirePayloadV1;
+#[cfg(feature = "time")]
+use qubit_value::ValueWireRefV1;
 use qubit_value::ValueWireV1;
 use serde_json::Map;
 use serde_json::Value as JsonValue;
@@ -34,6 +36,7 @@ use serde_json::json;
 use serde_json::to_string;
 use serde_json::to_value;
 use serde_json::to_vec;
+use serde_json::to_writer;
 #[cfg(feature = "time")]
 use time::Date;
 #[cfg(feature = "time")]
@@ -44,6 +47,10 @@ use time::PrimitiveDateTime;
 use time::Time;
 #[cfg(feature = "time")]
 use time::UtcDateTime;
+#[cfg(feature = "time")]
+use time::format_description::well_known::Rfc3339;
+#[cfg(feature = "time")]
+use time::macros::format_description;
 #[cfg(feature = "url")]
 use url::Url;
 
@@ -70,8 +77,8 @@ fn test_value_wire_v1_duration_shapes_serialize_to_sink() {
     .expect("construct duration collection wire");
 
     let mut sink = std::io::sink();
-    serde_json::to_writer(&mut sink, &scalar).expect("serialize scalar duration to sink");
-    serde_json::to_writer(&mut sink, &collection).expect("serialize duration collection to sink");
+    to_writer(&mut sink, &scalar).expect("serialize scalar duration to sink");
+    to_writer(&mut sink, &collection).expect("serialize duration collection to sink");
 }
 
 #[cfg(feature = "time")]
@@ -578,7 +585,7 @@ fn value_fixtures() -> Vec<ValueFixture> {
             value: Value::DateTime(
                 PrimitiveDateTime::parse(
                     "2026-07-14T01:02:03",
-                    &time::macros::format_description!("[year]-[month]-[day]T[hour]:[minute]:[second]"),
+                    &format_description!("[year]-[month]-[day]T[hour]:[minute]:[second]"),
                 )
                 .unwrap(),
             ),
@@ -817,11 +824,7 @@ fn test_temporal_v1_historical_fraction_format_reaches_owned_and_borrowed_routes
     let date = Date::from_calendar_date(2024, Month::February, 29).unwrap();
     let time = Time::from_hms_nano(12, 34, 56, 120_000_000).unwrap();
     let datetime = PrimitiveDateTime::new(date, time);
-    let instant = UtcDateTime::parse(
-        "2024-02-29T12:34:56.120Z",
-        &time::format_description::well_known::Rfc3339,
-    )
-    .unwrap();
+    let instant = UtcDateTime::parse("2024-02-29T12:34:56.120Z", &Rfc3339).unwrap();
     let cases = [
         (Value::Date(date), "date", "2024-02-29"),
         (Value::Time(time), "time", "12:34:56.120"),
@@ -835,7 +838,7 @@ fn test_temporal_v1_historical_fraction_format_reaches_owned_and_borrowed_routes
         assert_eq!(to_value(&owned).unwrap(), expected);
         let payload_ref = ValueWirePayloadRefV1::from_value(&value).unwrap();
         assert_eq!(to_value(&payload_ref).unwrap(), expected["value"]);
-        let wire_ref = qubit_value::ValueWireRefV1::from_value(&value).unwrap();
+        let wire_ref = ValueWireRefV1::from_value(&value).unwrap();
         assert_eq!(to_value(&wire_ref).unwrap(), expected);
 
         let values = MultiValues::from(value);
@@ -844,7 +847,7 @@ fn test_temporal_v1_historical_fraction_format_reaches_owned_and_borrowed_routes
         assert_eq!(to_value(&owned).unwrap(), collection_expected);
         let payload_ref = ValueWirePayloadRefV1::from_values(&values).unwrap();
         assert_eq!(to_value(&payload_ref).unwrap(), collection_expected["value"]);
-        let wire_ref = qubit_value::ValueWireRefV1::from_values(&values).unwrap();
+        let wire_ref = ValueWireRefV1::from_values(&values).unwrap();
         assert_eq!(to_value(&wire_ref).unwrap(), collection_expected);
     }
 }
