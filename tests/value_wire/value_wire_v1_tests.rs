@@ -116,6 +116,22 @@ where
     assert_eq!(writer.flush_calls, 1);
 }
 
+/// Checks that owned and borrowed envelope vectors and writers retain bytes.
+fn assert_owned_borrowed_wire_bytes(
+    owned: &ValueWireV1,
+    borrowed: &ValueWireRefV1<'_>,
+    expected: &[u8],
+) {
+    assert_eq!(owned.to_json_vec().unwrap(), expected);
+    assert_eq!(borrowed.to_json_vec().unwrap(), expected);
+    let mut owned_output = Vec::new();
+    let mut borrowed_output = Vec::new();
+    owned.to_json_writer(&mut owned_output).unwrap();
+    borrowed.to_json_writer(&mut borrowed_output).unwrap();
+    assert_eq!(owned_output, expected);
+    assert_eq!(borrowed_output, expected);
+}
+
 #[test]
 fn test_value_wire_v1_default_json_limits_are_stable() {
     let decode = ValueWireV1::default_json_decode_limits();
@@ -573,26 +589,10 @@ fn test_wire_bytes_preserve_signed_zero_across_shapes_and_public_writers() {
             let negative_borrowed = ValueWireRefV1::try_from(&negative_values).unwrap();
             let positive_wire = ValueWireV1::try_from(positive_values.clone()).unwrap();
             let negative_wire = ValueWireV1::try_from(negative_values.clone()).unwrap();
-            let positive_collection = concat!(
-                r#"{"version":1,"value":{"collection":{""#,
-                $tag,
-                r#"":[0.0]}}}"#
-            );
-            let negative_collection = concat!(
-                r#"{"version":1,"value":{"collection":{""#,
-                $tag,
-                r#"":[-0.0]}}}"#
-            );
-            assert_owned_borrowed_wire_bytes(
-                &positive_wire,
-                &positive_borrowed,
-                positive_collection.as_bytes(),
-            );
-            assert_owned_borrowed_wire_bytes(
-                &negative_wire,
-                &negative_borrowed,
-                negative_collection.as_bytes(),
-            );
+            let positive_collection = concat!(r#"{"version":1,"value":{"collection":{""#, $tag, r#"":[0.0]}}}"#);
+            let negative_collection = concat!(r#"{"version":1,"value":{"collection":{""#, $tag, r#"":[-0.0]}}}"#);
+            assert_owned_borrowed_wire_bytes(&positive_wire, &positive_borrowed, positive_collection.as_bytes());
+            assert_owned_borrowed_wire_bytes(&negative_wire, &negative_borrowed, negative_collection.as_bytes());
         }};
     }
 
@@ -619,6 +619,18 @@ fn test_wire_bytes_preserve_big_decimal_representation_across_shapes() {
     assert_eq!(
         two_wire.to_json_vec().unwrap(),
         br#"{"version":1,"value":{"scalar":{"bigdecimal":{"coefficient":"100","scale":2}}}}"#
+    );
+    let one_scalar_borrowed = ValueWireRefV1::try_from(&one_scalar).unwrap();
+    let two_scalar_borrowed = ValueWireRefV1::try_from(&two_scalar).unwrap();
+    assert_owned_borrowed_wire_bytes(
+        &one_wire,
+        &one_scalar_borrowed,
+        br#"{"version":1,"value":{"scalar":{"bigdecimal":{"coefficient":"10","scale":1}}}}"#,
+    );
+    assert_owned_borrowed_wire_bytes(
+        &two_wire,
+        &two_scalar_borrowed,
+        br#"{"version":1,"value":{"scalar":{"bigdecimal":{"coefficient":"100","scale":2}}}}"#,
     );
     let one_named = NamedValue::new("decimal", one_scalar);
     let two_named = NamedValue::new("decimal", two_scalar);
