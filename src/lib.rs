@@ -69,11 +69,11 @@
 //! - Use the bounded JSON decode helpers on [`ValueWireV1`] for standalone
 //!   input: they check the complete document and resource limits before
 //!   dispatching the version, and report a supported-width future version as
-//!   `UnsupportedVersion`. [`ValueWireV1Seed`] and
-//!   [`ValueWirePayloadV1Seed`] serve generic Serde decoders; the envelope seed
-//!   keeps fixed safe diagnostics, while the unversioned payload seed preserves
-//!   the supplied deserializer's errors. Named wrappers have their own Serde
-//!   implementations and do not inherit the bounded JSON version guarantee.
+//!   `UnsupportedVersion`. [`ValueWireV1Seed`] and [`ValueWirePayloadV1Seed`]
+//!   serve generic Serde decoders; the envelope seed keeps fixed safe
+//!   diagnostics, while the unversioned payload seed preserves the supplied
+//!   deserializer's errors. Named wrappers have their own Serde implementations
+//!   and do not inherit the bounded JSON version guarantee.
 //!
 //! # Usage Examples
 //!

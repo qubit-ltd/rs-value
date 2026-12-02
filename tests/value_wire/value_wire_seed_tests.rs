@@ -107,9 +107,7 @@ fn test_generic_wire_entry_points_keep_unsupported_version_diagnostics_safe() {
     let scalar_secret = "wire-scalar-secret-4d9f";
     let scalar = format!(r#"{{"version":2,"value":{{"scalar":{{"string":"{scalar_secret}"}}}}}}"#);
     let collection_secret = "wire-collection-secret-98b1";
-    let collection = format!(
-        r#"{{"version":2,"value":{{"collection":{{"string":["{collection_secret}"]}}}}}}"#
-    );
+    let collection = format!(r#"{{"version":2,"value":{{"collection":{{"string":["{collection_secret}"]}}}}}}"#);
 
     for input in [&scalar, &collection] {
         let mut deserializer = Deserializer::from_str(input);

@@ -119,21 +119,14 @@ pub(crate) fn run_minimal_examples(
                         profile.id
                     )
                 })?;
-                let text = fs::read_to_string(root.join(document))
-                    .map_err(|error| format!("{document}: {error}"))?;
+                let text = fs::read_to_string(root.join(document)).map_err(|error| format!("{document}: {error}"))?;
                 let declarations = marked_toml_block(&text, profile.id).ok_or_else(|| {
                     format!(
                         "{document}: missing marked TOML dependencies for profile `{}`",
                         profile.id
                     )
                 })?;
-                check_profile(
-                    root,
-                    &temp_root,
-                    profile.id,
-                    &[(document, example)],
-                    &declarations,
-                )?;
+                check_profile(root, &temp_root, profile.id, &[(document, example)], &declarations)?;
             }
         }
         check_negative_examples(root, &temp_root)?;
@@ -462,8 +455,8 @@ fn check_local_package_sources(root: &Path, manifest: &Path) -> Result<(), Strin
             String::from_utf8_lossy(&output.stderr)
         ));
     }
-    let metadata: JsonValue = from_slice(&output.stdout)
-        .map_err(|error| format!("invalid consumer cargo metadata JSON: {error}"))?;
+    let metadata: JsonValue =
+        from_slice(&output.stdout).map_err(|error| format!("invalid consumer cargo metadata JSON: {error}"))?;
     let expected = [
         ("qubit-value", root.join("Cargo.toml")),
         (
@@ -766,8 +759,7 @@ mod tests {
                 "time|0.3|parsing|true",
             ],
         };
-        let result =
-            super::profile_declarations(super::Path::new(env!("CARGO_MANIFEST_DIR")), &profile);
+        let result = super::profile_declarations(super::Path::new(env!("CARGO_MANIFEST_DIR")), &profile);
         assert!(result.is_ok(), "{result:?}");
     }
 
@@ -780,8 +772,7 @@ mod tests {
             examples: [("README.md", "quick-start"), ("README.zh_CN.md", "quick-start")],
             dependencies: &["qubit-value|0.14|converter|false", "qubit-datatype|0.16||false"],
         };
-        let result =
-            super::profile_declarations(super::Path::new(env!("CARGO_MANIFEST_DIR")), &profile);
+        let result = super::profile_declarations(super::Path::new(env!("CARGO_MANIFEST_DIR")), &profile);
         assert!(result.is_ok(), "{result:?}");
     }
 }

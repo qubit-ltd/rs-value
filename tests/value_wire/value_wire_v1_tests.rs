@@ -330,8 +330,13 @@ fn test_bounded_decode_checks_all_json_before_unsupported_version_dispatch() {
     assert!(matches!(
         error,
         ValueWireDecodeError::Budget(
-            BudgetError::LimitExceeded { resource: JsonResource::InputBytes, .. }
-                | BudgetError::Insufficient { resource: JsonResource::InputBytes, .. }
+            BudgetError::LimitExceeded {
+                resource: JsonResource::InputBytes,
+                ..
+            } | BudgetError::Insufficient {
+                resource: JsonResource::InputBytes,
+                ..
+            }
         )
     ));
 
@@ -341,8 +346,13 @@ fn test_bounded_decode_checks_all_json_before_unsupported_version_dispatch() {
     assert!(matches!(
         error,
         ValueWireDecodeError::Budget(
-            BudgetError::LimitExceeded { resource: JsonResource::Nodes, .. }
-                | BudgetError::Insufficient { resource: JsonResource::Nodes, .. }
+            BudgetError::LimitExceeded {
+                resource: JsonResource::Nodes,
+                ..
+            } | BudgetError::Insufficient {
+                resource: JsonResource::Nodes,
+                ..
+            }
         )
     ));
 }

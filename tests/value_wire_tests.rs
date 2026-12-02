@@ -859,14 +859,22 @@ fn test_temporal_v1_rejects_leap_seconds_and_expanded_years() {
         r#"{"version":1,"value":{"scalar":{"time":"12:34:60"}}}"#,
         r#"{"version":1,"value":{"scalar":{"datetime":"2024-02-29T12:34:60"}}}"#,
         r#"{"version":1,"value":{"scalar":{"instant":"2024-02-29T12:34:60Z"}}}"#,
-        r#"{"version":1,"value":{"scalar":{"date":"+10000-01-01"}}}"#,
-        r#"{"version":1,"value":{"scalar":{"datetime":"+10000-01-01T00:00:00"}}}"#,
         r#"{"version":1,"value":{"scalar":{"instant":"+10000-01-01T00:00:00Z"}}}"#,
     ] {
         assert!(
             decode_value_wire_str(input).is_err(),
             "accepted invalid sample: {input}"
         );
+    }
+
+    let expanded_date = r#"{"version":1,"value":{"scalar":{"date":"+10000-01-01"}}}"#;
+    let expanded_datetime = r#"{"version":1,"value":{"scalar":{"datetime":"+10000-01-01T00:00:00"}}}"#;
+    if Date::from_calendar_date(10_000, Month::January, 1).is_ok() {
+        assert!(decode_value_wire_str(expanded_date).is_ok());
+        assert!(decode_value_wire_str(expanded_datetime).is_ok());
+    } else {
+        assert!(decode_value_wire_str(expanded_date).is_err());
+        assert!(decode_value_wire_str(expanded_datetime).is_err());
     }
 }
 

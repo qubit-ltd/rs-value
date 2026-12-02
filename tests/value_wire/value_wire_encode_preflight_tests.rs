@@ -147,11 +147,7 @@ fn test_preflight_key_payload_accumulates_and_failed_calls_roll_back() {
 fn test_preflight_typed_unset_collection_uses_label_bytes_and_rolls_back() {
     let limits = JsonEncodeLimits::builder().max_payload_bytes(6).build();
     let unset = MultiValues::Unset(DataType::UInt128);
-    assert!(
-        ValueWireEncodePreflight::new(limits)
-            .check_values(&unset)
-            .is_err()
-    );
+    assert!(ValueWireEncodePreflight::new(limits).check_values(&unset).is_err());
     let exact = JsonEncodeLimits::builder().max_payload_bytes(7).build();
     ValueWireEncodePreflight::new(exact)
         .check_values(&unset)
@@ -190,36 +186,22 @@ fn test_preflight_typed_unset_collection_uses_label_bytes_and_rolls_back() {
     );
 
     let container = ValueContainer::Collection(unset);
-    let owned =
-        ValueWireV1::try_from(container.clone()).expect("typed unset collection has a V1 envelope");
-    let borrowed = ValueWireRefV1::try_from(&container)
-        .expect("typed unset collection has a borrowed V1 envelope");
-    let payload = ValueWirePayloadV1::try_from(container.clone())
-        .expect("typed unset collection has a V1 payload");
-    let payload_ref = ValueWirePayloadRefV1::try_from(&container)
-        .expect("typed unset collection has a borrowed payload");
+    let owned = ValueWireV1::try_from(container.clone()).expect("typed unset collection has a V1 envelope");
+    let borrowed = ValueWireRefV1::try_from(&container).expect("typed unset collection has a borrowed V1 envelope");
+    let payload = ValueWirePayloadV1::try_from(container.clone()).expect("typed unset collection has a V1 payload");
+    let payload_ref =
+        ValueWirePayloadRefV1::try_from(&container).expect("typed unset collection has a borrowed payload");
 
     assert!(owned.to_json_vec_with_limits(limits).is_err());
     assert!(borrowed.to_json_vec_with_limits(limits).is_err());
     assert!(payload.to_json_vec_with_limits(limits).is_err());
     assert!(payload_ref.to_json_vec_with_limits(limits).is_err());
     let mut output = Vec::new();
-    assert!(
-        owned
-            .to_json_writer_with_limits(&mut output, limits)
-            .is_err()
-    );
-    assert!(
-        output.is_empty(),
-        "preflight must reject before writing the envelope"
-    );
+    assert!(owned.to_json_writer_with_limits(&mut output, limits).is_err());
+    assert!(output.is_empty(), "preflight must reject before writing the envelope");
     let named = NamedMultiValues::new("numbers", MultiValues::Unset(DataType::UInt128));
     assert!(named.to_json_vec_with_limits(limits).is_err());
-    assert!(
-        named
-            .to_json_writer_with_limits(&mut output, limits)
-            .is_err()
-    );
+    assert!(named.to_json_writer_with_limits(&mut output, limits).is_err());
     assert!(
         output.is_empty(),
         "named collection preflight must reject before writing"
