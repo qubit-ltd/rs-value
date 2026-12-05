@@ -457,26 +457,25 @@ fn check_local_package_sources(root: &Path, manifest: &Path) -> Result<(), Strin
     }
     let metadata: JsonValue =
         from_slice(&output.stdout).map_err(|error| format!("invalid consumer cargo metadata JSON: {error}"))?;
-    for (name, expected_manifest) in [("qubit-value", root.join("Cargo.toml"))] {
-        let package = metadata["packages"]
-            .as_array()
-            .and_then(|packages| packages.iter().find(|package| package["name"] == name));
-        let actual = package
-            .and_then(|package| package["manifest_path"].as_str())
-            .ok_or_else(|| format!("consumer metadata has no package `{name}`"))?;
-        let actual = Path::new(actual)
-            .canonicalize()
-            .map_err(|error| format!("cannot resolve {actual}: {error}"))?;
-        let expected = expected_manifest
-            .canonicalize()
-            .map_err(|error| format!("cannot resolve {}: {error}", expected_manifest.display()))?;
-        if actual != expected {
-            return Err(format!(
-                "consumer `{name}` resolves from {}, expected {}",
-                actual.display(),
-                expected.display()
-            ));
-        }
+    let (name, expected_manifest) = ("qubit-value", root.join("Cargo.toml"));
+    let package = metadata["packages"]
+        .as_array()
+        .and_then(|packages| packages.iter().find(|package| package["name"] == name));
+    let actual = package
+        .and_then(|package| package["manifest_path"].as_str())
+        .ok_or_else(|| format!("consumer metadata has no package `{name}`"))?;
+    let actual = Path::new(actual)
+        .canonicalize()
+        .map_err(|error| format!("cannot resolve {actual}: {error}"))?;
+    let expected = expected_manifest
+        .canonicalize()
+        .map_err(|error| format!("cannot resolve {}: {error}", expected_manifest.display()))?;
+    if actual != expected {
+        return Err(format!(
+            "consumer `{name}` resolves from {}, expected {}",
+            actual.display(),
+            expected.display()
+        ));
     }
     let datatype_packages = metadata["packages"]
         .as_array()

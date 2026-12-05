@@ -25,15 +25,9 @@ fn test_multi_values_merge_clones_matching_non_empty_payload() {
 
 #[test]
 fn test_multi_values_merge_empty_input_preserves_target_state() {
-    let sources = [
-        MultiValues::Int32(Vec::new()),
-        MultiValues::new_unset(DataType::Int32),
-    ];
+    let sources = [MultiValues::Int32(Vec::new()), MultiValues::new_unset(DataType::Int32)];
     for source in &sources {
-        for initial in [
-            MultiValues::Int32(vec![1]),
-            MultiValues::new_unset(DataType::Int32),
-        ] {
+        for initial in [MultiValues::Int32(vec![1]), MultiValues::new_unset(DataType::Int32)] {
             let mut target = initial.clone();
             target.merge(source).expect("matching empty input should merge");
             assert_eq!(target, initial);
@@ -62,9 +56,7 @@ fn test_multi_values_merge_promotes_unset_target() {
     let mut target = MultiValues::new_unset(DataType::Int32);
     let source = MultiValues::Int32(vec![4, 2]);
 
-    target
-        .merge(&source)
-        .expect("matching values should promote target");
+    target.merge(&source).expect("matching values should promote target");
     assert_eq!(target, MultiValues::Int32(vec![4, 2]));
     assert_eq!(source, MultiValues::Int32(vec![4, 2]));
 }
