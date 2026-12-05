@@ -439,8 +439,8 @@ fn consumer_manifest(root: &Path, profile: &str, declarations: &str) -> Result<S
     Ok(manifest)
 }
 
-/// Verifies that isolated consumer metadata resolves qubit packages from the
-/// same source checkouts.
+/// Verifies that the candidate value crate is local and each qubit package has
+/// only one resolved source.
 fn check_local_package_sources(root: &Path, manifest: &Path) -> Result<(), String> {
     let cargo = env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
     let output = Command::new(cargo)
@@ -457,16 +457,7 @@ fn check_local_package_sources(root: &Path, manifest: &Path) -> Result<(), Strin
     }
     let metadata: JsonValue =
         from_slice(&output.stdout).map_err(|error| format!("invalid consumer cargo metadata JSON: {error}"))?;
-    let expected = [
-        ("qubit-value", root.join("Cargo.toml")),
-        (
-            "qubit-datatype",
-            root.parent()
-                .ok_or("missing sibling crate directory")?
-                .join("rs-datatype/Cargo.toml"),
-        ),
-    ];
-    for (name, expected_manifest) in expected {
+    for (name, expected_manifest) in [("qubit-value", root.join("Cargo.toml"))] {
         let package = metadata["packages"]
             .as_array()
             .and_then(|packages| packages.iter().find(|package| package["name"] == name));
@@ -487,24 +478,25 @@ fn check_local_package_sources(root: &Path, manifest: &Path) -> Result<(), Strin
             ));
         }
     }
+    let datatype_packages = metadata["packages"]
+        .as_array()
+        .ok_or("consumer metadata has no package list")?
+        .iter()
+        .filter(|package| package["name"] == "qubit-datatype")
+        .count();
+    if datatype_packages != 1 {
+        return Err(format!(
+            "consumer resolves {datatype_packages} `qubit-datatype` packages; expected exactly one"
+        ));
+    }
     Ok(())
 }
 
-/// Rewrites dependencies that need unpublished sibling sources in isolated
-/// consumers while preserving their documented versions and feature flags.
+/// Rewrites only the candidate crate path, preserving documented dependency
+/// sources, versions, and feature flags for the isolated consumer.
 fn local_dependency_block(root: &Path, declarations: &str) -> Result<String, String> {
-    let datatype_root = root
-        .parent()
-        .ok_or("qubit-value root has no parent for sibling qubit-datatype")?
-        .join("rs-datatype");
     let value_path = toml_string(root.to_str().ok_or("local qubit-value path is not UTF-8")?);
-    let datatype_path = toml_string(datatype_root.to_str().ok_or("local qubit-datatype path is not UTF-8")?);
-    Ok(declarations
-        .replace("qubit-value = {", &format!("qubit-value = {{ path = {value_path},"))
-        .replace(
-            "qubit-datatype = {",
-            &format!("qubit-datatype = {{ path = {datatype_path},"),
-        ))
+    Ok(declarations.replace("qubit-value = {", &format!("qubit-value = {{ path = {value_path},")))
 }
 
 /// Confirms isolated consumers cannot use undeclared crates or disabled feature
@@ -607,6 +599,9 @@ mod tests {
         assert_eq!(value["version"].as_str(), Some("0.14"));
         assert_eq!(value["default-features"].as_bool(), Some(false));
         assert_eq!(value["features"].as_array().unwrap()[0].as_str(), Some("converter"));
+        let datatype = dependencies["qubit-datatype"].as_table().unwrap();
+        assert_eq!(datatype["version"].as_str(), Some("0.16"));
+        assert!(!datatype.contains_key("path"));
         assert!(!parsed.contains_key("patch"));
     }
 
