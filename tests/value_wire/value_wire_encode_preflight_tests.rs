@@ -1169,14 +1169,8 @@ fn test_wire_encoder_handles_deep_json_without_recursion() {
         DEEP_WIRE_ENCODE_CHILD_ENV,
     );
     let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(
-        output.status.success(),
-        "deep Wire encoding failed: {stderr}"
-    );
-    assert!(
-        stderr.contains("done"),
-        "deep Wire child did not complete: {stderr}"
-    );
+    assert!(output.status.success(), "deep Wire encoding failed: {stderr}");
+    assert!(stderr.contains("done"), "deep Wire child did not complete: {stderr}");
 }
 
 #[test]
