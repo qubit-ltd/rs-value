@@ -424,6 +424,7 @@ fn test_preflight_big_decimal_small_coefficients_and_rollback() {
     let limits = ValueWireV1::default_json_encode_limits()
         .into_builder()
         .max_string_bytes(64)
+        .max_nodes(6)
         .build();
     let small = Value::BigDecimal(BigDecimal::new(BigInt::from(1), 2));
     let large = Value::BigDecimal(BigDecimal::new(BigInt::from(10_u8).pow(4095), 2));
