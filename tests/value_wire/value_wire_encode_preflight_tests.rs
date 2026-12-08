@@ -38,6 +38,8 @@ use qubit_value::MultiValues;
 use qubit_value::NamedMultiValues;
 use qubit_value::Value;
 use qubit_value::ValueContainer;
+#[cfg(feature = "converter")]
+use qubit_value::ValueWireEncodeError;
 use qubit_value::ValueWireEncodePreflight;
 use qubit_value::ValueWirePayloadRefV1;
 use qubit_value::ValueWirePayloadV1;
@@ -424,13 +426,32 @@ fn test_preflight_big_decimal_small_coefficients_and_rollback() {
             .expect("small coefficient lower bound must fit");
     }
 
+    let small = Value::BigDecimal(BigDecimal::new(BigInt::from(1), 2));
+    let large = Value::BigDecimal(BigDecimal::new(BigInt::from(10_u8).pow(4095), 2));
+    let payload_limit = (0..=256)
+        .find(|maximum| {
+            let limits = ValueWireV1::default_json_encode_limits()
+                .into_builder()
+                .max_string_bytes(64)
+                .max_payload_bytes(*maximum)
+                .build();
+            let mut reference = ValueWireEncodePreflight::new(limits);
+            reference.check_value(&small).is_ok()
+                && reference.check_value(&small).is_ok()
+                && matches!(
+                    reference.check_value(&small),
+                    Err(MeasuredBudgetError::Budget(BudgetError::LimitExceeded {
+                        resource: JsonResource::PayloadBytes,
+                        ..
+                    }))
+                )
+        })
+        .expect("two small decimals must fit before the third exhausts payload bytes");
     let limits = ValueWireV1::default_json_encode_limits()
         .into_builder()
         .max_string_bytes(64)
-        .max_nodes(6)
+        .max_payload_bytes(payload_limit)
         .build();
-    let small = Value::BigDecimal(BigDecimal::new(BigInt::from(1), 2));
-    let large = Value::BigDecimal(BigDecimal::new(BigInt::from(10_u8).pow(4095), 2));
     let mut checker = ValueWireEncodePreflight::new(limits);
     checker.check_value(&small).expect("initial small coefficient must fit");
     assert_limit_exceeded(
@@ -442,10 +463,22 @@ fn test_preflight_big_decimal_small_coefficients_and_rollback() {
     checker
         .check_value(&small)
         .expect("failed check must restore all counters");
+    assert_limit_exceeded(
+        checker
+            .check_value(&small)
+            .expect_err("a third small decimal must exceed cumulative payload bytes"),
+        JsonResource::PayloadBytes,
+    );
 
     let mut reference = ValueWireEncodePreflight::new(limits);
     reference.check_value(&small).expect("reference first value must fit");
     reference.check_value(&small).expect("reference second value must fit");
+    assert_limit_exceeded(
+        reference
+            .check_value(&small)
+            .expect_err("reference third decimal must exceed cumulative payload bytes"),
+        JsonResource::PayloadBytes,
+    );
 }
 
 #[test]
@@ -1169,14 +1202,8 @@ fn test_wire_encoder_handles_deep_json_without_recursion() {
         DEEP_WIRE_ENCODE_CHILD_ENV,
     );
     let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(
-        output.status.success(),
-        "deep Wire encoding failed: {stderr}"
-    );
-    assert!(
-        stderr.contains("done"),
-        "deep Wire child did not complete: {stderr}"
-    );
+    assert!(output.status.success(), "deep Wire encoding failed: {stderr}");
+    assert!(stderr.contains("done"), "deep Wire child did not complete: {stderr}");
 }
 
 #[test]
@@ -1189,6 +1216,28 @@ fn test_wire_encoder_deep_json_child() {
         ValueWirePayloadV1::try_from(Value::from_json_value(build_deep_json(DEPTH)))
             .expect("deep JSON must have a wire representation"),
     );
+    let mut output = b"prefix".to_vec();
+    let error = value
+        .to_json_writer_with_limits(
+            &mut output,
+            JsonEncodeLimits::builder()
+                .max_depth(DEPTH + 2)
+                .max_output_bytes(30_000)
+                .build(),
+        )
+        .expect_err("one less than the supported depth must be rejected");
+    assert!(
+        matches!(
+            error,
+            ValueWireEncodeError::Budget(BudgetError::LimitExceeded {
+                resource: JsonResource::Depth,
+                ..
+            })
+        ),
+        "deep boundary must report the depth resource: {error:?}",
+    );
+    assert_eq!(output, b"prefix", "depth rejection must preserve writer bytes");
+    eprintln!("depth limit rejected before writing; writer prefix preserved");
     eprintln!("encoding depth={DEPTH}");
     let bytes = value
         .to_json_vec_with_limits(
