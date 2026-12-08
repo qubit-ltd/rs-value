@@ -1049,7 +1049,8 @@ a type mismatch. Wire decoding has distinct diagnostic boundaries:
 | Entry point | Diagnostic behavior |
 | --- | --- |
 | `ValueWireV1::decode_json_slice*` bounded helpers | Validate complete JSON, unique keys, and resource limits before version dispatch. Unsupported `u8` versions return `ValueWireDecodeError::UnsupportedVersion`; syntax and target failures use safe categories and metadata. Target failures through the unique-key tree have no source coordinates and report line and column as zero. |
-| `ValueWireV1Seed` and named-wrapper Serde deserialization | Use the generic streaming envelope contract. Malformed envelope diagnostics are replaced with a fixed message; callers do not receive the bounded helper's structured version-dispatch guarantee. |
+| `ValueWireV1Seed` | Uses the generic streaming V1 envelope contract. Malformed field and value errors while decoding the inner envelope are replaced with a fixed message; unsupported versions retain their version diagnostic; callers do not receive the bounded helper's structured version-dispatch guarantee. |
+| Named-wrapper Serde deserialization | The inner V1 envelope uses `ValueWireV1Seed` and gets that replacement. Outer named-field and name errors follow the supplied deserializer and may contain input-derived text. |
 | `ValueWirePayloadV1Seed` | Decodes only the unversioned payload and preserves the supplied deserializer's error semantics, which may include input-derived text. |
 | Serde serialization of `ValueWireV1` / `ValueWirePayloadV1` | Serializes explicit DTOs; runtime containers require an explicit DTO conversion first. |
 | Outer decoder, protocol wrapper, or reader/writer I/O | Outside the envelope replacement guarantee; follows that layer's diagnostic behavior and application logging policy. |
@@ -1064,9 +1065,7 @@ sensitive fields; it is not a sanitizer for arbitrary errors, and ordinary
 
 `ValueWireDecodeError::InvalidJson` carries `ValueWireJsonError`, which exposes
 only the Serde category and line/column metadata. It does not retain the
-original error message or input text. The envelope replacement guarantee
-applies only while decoding the envelope; outer protocol and I/O errors remain
-governed by their own layers.
+original error message or input text. Bounded JSON helpers map the actual parse or target error to a safe category and location. The fixed-message replacement applies only to malformed field and value errors while `ValueWireV1Seed` decodes the inner V1 envelope; unsupported versions retain their version diagnostic. Named-wrapper outer field and name errors, generic deserializer errors, and I/O sources follow their own error behavior and may contain input-derived text.
 
 This example converts a direct Serde error, which retains its source coordinates.
 

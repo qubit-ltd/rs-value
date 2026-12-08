@@ -416,9 +416,7 @@ minimum object/array punctuation are included in the output lower bound.
 Each key contributes its UTF-8 text to cumulative payload bytes and its text
 plus two quote bytes to the output lower bound, but does not add a JSON value
 node.
-Escaping, canonical key sorting, outer envelope fields, and exact rich-type
-formatting may add bytes later. A successful preflight therefore admits a
-candidate for final encoding but never replaces that final check.
+Sorting determines canonical key order and requires temporary preparation, but does not by itself increase the lower-bound byte count. Escaping, outer envelope fields, and exact rich-type formatting may add bytes later. A successful preflight therefore admits a candidate for final encoding but never replaces that final check.
 
 `new_value_limits` is for an outer protocol that owns the output budget.
 `new_u64_limits` adapts a downstream `u64` profile to native `usize`; limits
@@ -504,7 +502,8 @@ Wire decoding has distinct diagnostic boundaries:
 | Entry point | Diagnostic behavior |
 | --- | --- |
 | `ValueWireV1::decode_json_slice*` bounded helpers | Validate complete JSON, unique keys, and resource limits before version dispatch. Unsupported `u8` versions return `ValueWireDecodeError::UnsupportedVersion`; syntax and target failures use safe categories and metadata. Target failures through the unique-key tree have no source coordinates and report line and column as zero. |
-| `ValueWireV1Seed` and named-wrapper Serde deserialization | Use the generic streaming envelope contract. Malformed envelope diagnostics are replaced with a fixed message; the bounded helper's structured version-dispatch guarantee does not apply. |
+| `ValueWireV1Seed` | Uses the generic streaming V1 envelope contract. Malformed field and value errors while decoding the inner envelope are replaced with a fixed message; unsupported versions retain their version diagnostic; the bounded helper's structured version-dispatch guarantee does not apply. |
+| Named-wrapper Serde deserialization | The inner V1 envelope uses `ValueWireV1Seed` and gets that replacement. Outer named-field and name errors follow the supplied deserializer and may contain input-derived text. |
 | `ValueWirePayloadV1Seed` | Decodes only the unversioned payload and preserves the supplied deserializer's error semantics, which may include input-derived text. |
 | Serde serialization of `ValueWireV1` / `ValueWirePayloadV1` | Serializes explicit DTOs; runtime containers require an explicit DTO conversion first. |
 | Outer decoder, protocol wrapper, or reader/writer I/O | Outside the envelope replacement guarantee; follows that layer's diagnostic behavior and application logging policy. |
@@ -519,11 +518,7 @@ implicitly redacted. Both `ValueError` and Wire
 error enums are non-exhaustive where downstream code must tolerate future
 diagnostic variants; downstream matches therefore need a fallback arm.
 
-`ValueWireDecodeError::InvalidJson` now contains `ValueWireJsonError`, which
-retains only Serde category, line, and column—not the original error or input.
-This guarantee applies to bounded helpers' `InvalidJson` mapping, not to
-generic deserializer errors or I/O sources. Target-deserialization failures
-without source coordinates use zero values.
+`ValueWireDecodeError::InvalidJson` contains `ValueWireJsonError`, which retains only Serde category, line, and column—not the original error or input. Bounded JSON helpers map the actual parse or target error to this category and location. The fixed-message replacement applies only to malformed field and value errors while `ValueWireV1Seed` decodes the inner V1 envelope; unsupported versions retain their version diagnostic. Named-wrapper outer field and name errors, generic deserializer errors, and I/O sources follow their own error behavior and may contain input-derived text. Target-deserialization failures without source coordinates use zero values.
 This changes the payload type from `serde_json::Error`; callers that construct
 the variant or downcast its source must migrate to the safe metadata accessors.
 

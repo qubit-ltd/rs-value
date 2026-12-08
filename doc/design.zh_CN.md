@@ -304,8 +304,7 @@ session 前执行一次新的保守 payload preflight。最终 session 仍会权
 字符串、key 和数字文本的字节（null 与 boolean 的 payload 为零），`output_bytes` 统计编码语法和
 文本的输出下界。字符串和 key 使用 UTF-8 字节；字符串引号以及 object/array 的最少标点计入输出
 下界。每个 key 的 UTF-8 文本计入累计 payload 字节，文本及两侧引号计入 output 下界，但 key
-不增加 JSON value node。转义、canonical key 排序、外层 envelope 字段和富类型的精确格式化可能在后续增加字节，
-所以 preflight 通过不能替代最终检查。
+不增加 JSON value node。排序决定 canonical key 的顺序，并需要临时准备工作，但本身不会增加下界字节数。转义、外层 envelope 字段和富类型的精确格式化可能在后续增加字节，所以 preflight 通过不能替代最终检查。
 
 `new_value_limits` 适用于由外层协议拥有 output budget 的场景。`new_u64_limits` 把下游的
 `u64` profile 适配为原生 `usize`；在较窄 target 上，大于 `usize::MAX` 的限制会饱和，而不会
@@ -380,7 +379,8 @@ Wire 解码有不同的诊断边界：
 | 入口 | 诊断行为 |
 | --- | --- |
 | `ValueWireV1::decode_json_slice*` 有界 helper | 在版本分派前检查完整 JSON、唯一键和资源限额。不支持的 `u8` 版本返回 `ValueWireDecodeError::UnsupportedVersion`；语法和目标错误使用安全类别及元数据。唯一键中间树发现的目标错误没有源码位置，行列为零。 |
-| `ValueWireV1Seed` 与具名包装的 Serde 反序列化 | 使用通用流式 envelope 契约。畸形 envelope 诊断会替换为固定消息；有界 helper 的结构化版本分派保证不适用。 |
+| `ValueWireV1Seed` | 使用通用流式 V1 envelope 契约。解码内层 envelope 时，畸形字段和值错误会替换为固定消息；不支持的版本保留版本诊断。有界 helper 的结构化版本分派保证不适用。 |
+| 具名包装的 Serde 反序列化 | 内层 V1 envelope 使用 `ValueWireV1Seed`，因此会应用该替换。外层具名字段和名称错误遵循所提供 deserializer 的行为，可能包含输入派生文本。 |
 | `ValueWirePayloadV1Seed` | 只解码不带版本的 payload，并保留所提供 deserializer 的错误语义，可能包含输入派生文本。 |
 | `ValueWireV1` / `ValueWirePayloadV1` 的 Serde 序列化 | 序列化显式 DTO；运行时容器须先显式转换为 DTO。 |
 | 外层 decoder、协议包装或 reader/writer I/O | 不在 envelope 替换保证范围内；遵循各自层的诊断行为和应用日志策略。 |
@@ -391,8 +391,7 @@ Wire 解码有不同的诊断边界：
 值视图，不是任意错误的净化器。普通 `Debug` 格式化不会自动脱敏。`ValueError` 和 Wire 错误 enum 在需要允许未来增加诊断变体时使用
 `non_exhaustive`，下游 match 因此必须有 fallback 分支。
 
-`ValueWireDecodeError::InvalidJson` 现在携带 `ValueWireJsonError`，只保留 Serde 类别、行和列，
-不保留原始错误或输入。envelope 替换保证仅适用于 envelope 解码；外层协议和 I/O 错误仍由各自的层处理。
+`ValueWireDecodeError::InvalidJson` 携带 `ValueWireJsonError`，只保留 Serde 类别、行和列，不保留原始错误或输入。有界 JSON helper 会把实际解析或目标错误映射为类别和位置。`ValueWireV1Seed` 解码内层 V1 envelope 时，只有畸形字段和值错误会替换为固定消息；不支持的版本保留版本诊断。具名包装的外层字段和名称错误、通用 deserializer 错误及 I/O 来源遵循各自的错误行为，可能包含输入派生文本。
 无法获得源码位置的目标反序列化失败使用零值。这会把载荷类型从
 `serde_json::Error` 改为安全元数据；直接构造该变体或向下转型错误源的调用方需要迁移到这些访问器。
 
