@@ -112,9 +112,10 @@ They report a structured missing state or `TypeMismatch`; they never perform an
 implicit conversion. Conversion methods are available only with `converter`
 and delegate policy and resource accounting to `qubit-datatype`.
 
-Defaulting is narrow. Strict `get_or` methods default an unset value, while
-conversion defaults may also apply when the selected conversion policy reports
-the source as missing. A concrete empty collection, type mismatch, or ordinary
+Defaulting is narrow. Strict `get_or` methods default an unset value only
+when its declared type matches the requested Rust type, while conversion
+defaults may also apply when the selected conversion policy reports the source
+as missing. A concrete empty collection, type mismatch, or ordinary
 invalid conversion is not silently replaced unless the relevant API explicitly
 defines that behavior.
 
