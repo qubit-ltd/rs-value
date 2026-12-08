@@ -918,7 +918,8 @@ assert_eq!(json.to_string(), r#"{"host":"localhost"}"#);
 | 入口 | 诊断行为 |
 | --- | --- |
 | `ValueWireV1::decode_json_slice*` 有界 helper | 在版本分派前检查完整 JSON、唯一键和资源限额。不支持的 `u8` 版本返回 `ValueWireDecodeError::UnsupportedVersion`；语法和目标错误使用安全类别及元数据。唯一键中间树发现的目标错误没有源码位置，行列为零。 |
-| `ValueWireV1Seed` 与具名包装的 Serde 反序列化 | 使用通用流式 envelope 契约。畸形 envelope 诊断会替换为固定消息；调用方不获得有界 helper 的结构化版本分派保证。 |
+| `ValueWireV1Seed` | 使用通用流式 V1 envelope 契约。解码内层 envelope 时，畸形字段和值错误会替换为固定消息；不支持的版本保留版本诊断。调用方不获得有界 helper 的结构化版本分派保证。 |
+| 具名包装的 Serde 反序列化 | 内层 V1 envelope 使用 `ValueWireV1Seed`，因此会应用该替换。外层具名字段和名称错误遵循所提供 deserializer 的行为，可能包含输入派生文本。 |
 | `ValueWirePayloadV1Seed` | 只解码不带版本的 payload，并保留所提供 deserializer 的错误语义，可能包含输入派生文本。 |
 | `ValueWireV1` / `ValueWirePayloadV1` 的 Serde 序列化 | 序列化显式 DTO；运行时容器须先显式转换为 DTO。 |
 | 外层 decoder、协议包装或 reader/writer I/O | 不在 envelope 替换保证范围内；遵循各自层的诊断行为和应用日志策略。 |
@@ -929,8 +930,7 @@ assert_eq!(json.to_string(), r#"{"host":"localhost"}"#);
 `redact` 视图；普通 `Debug` 格式化不会自动脱敏。`redact` 视图处理的是值，不是任意错误。
 
 `ValueWireDecodeError::InvalidJson` 携带 `ValueWireJsonError`，只暴露 Serde 类别和行列元数据，
-不会保留原始错误消息或输入文本。envelope 替换保证仅适用于 envelope 解码；外层协议和 I/O 错误仍由
-各自的层处理。
+不会保留原始错误消息或输入文本。有界 JSON helper 会把实际解析或目标错误映射为安全类别和位置。`ValueWireV1Seed` 解码内层 V1 envelope 时，只有畸形字段和值错误会替换为固定消息；不支持的版本保留版本诊断。具名包装的外层字段和名称错误、通用 deserializer 错误及 I/O 来源遵循各自的错误行为，可能包含输入派生文本。
 
 此例转换直接的 Serde 错误，因此会保留源码坐标。
 
