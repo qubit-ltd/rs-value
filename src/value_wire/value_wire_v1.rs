@@ -125,10 +125,10 @@ impl ValueWireV1 {
     ///
     /// Returns a limit error when the input or decoded structure is too large,
     /// [`ValueWireDecodeError::UnsupportedVersion`] when the envelope declares
-    /// another supported-width version, or
-    /// [`ValueWireDecodeError::Syntax`] when the input is not one valid JSON
-    /// document, or [`ValueWireDecodeError::InvalidJson`] when valid JSON
-    /// cannot be decoded as a V1 wire value.
+    /// an unsupported `u8` version, [`ValueWireDecodeError::Syntax`]
+    /// for JSON syntax errors, or [`ValueWireDecodeError::InvalidJson`] for
+    /// empty input, invalid UTF-8, invalid JSON structure, or V1 payload
+    /// validation failures.
     #[cfg(feature = "json")]
     #[inline]
     #[cfg_attr(docsrs, doc(cfg(feature = "json")))]
@@ -155,10 +155,10 @@ impl ValueWireV1 {
     ///
     /// Returns a limit error when `input` or its decoded structure exceeds
     /// `limits`, [`ValueWireDecodeError::UnsupportedVersion`] when the envelope
-    /// declares another supported-width version,
-    /// [`ValueWireDecodeError::Syntax`] when the input is not one valid JSON
-    /// document, or [`ValueWireDecodeError::InvalidJson`] when valid JSON
-    /// cannot be decoded as a V1 wire value.
+    /// declares an unsupported `u8` version,
+    /// [`ValueWireDecodeError::Syntax`] for JSON syntax errors, or
+    /// [`ValueWireDecodeError::InvalidJson`] for empty input, invalid UTF-8,
+    /// invalid JSON structure, or V1 payload validation failures.
     #[cfg(feature = "json")]
     #[inline]
     #[cfg_attr(docsrs, doc(cfg(feature = "json")))]

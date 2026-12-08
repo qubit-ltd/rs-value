@@ -143,12 +143,13 @@ JSON 相等与 hash 使用迭代遍历，避免递归调用。带 budget 的 has
 | --- | --- | --- |
 | 首要目标 | 与普通 JSON 消费方互操作 | 恢复运行时类型和形态 |
 | 类型 tag | 省略 | 保留 |
-| 标量/集合形态 | 只通过 JSON scalar/array 语法体现 | 使用显式 `scalar` 或 `collection` tag |
+| 标量/集合形态 | 具体集合输出数组；标量 `Json` 值可以是数组或对象 | 使用显式 `scalar` 或 `collection` tag |
 | Unset | 投影为 JSON `null` | 保留 `Unset(DataType)` |
 | Round trip | 刻意有损 | 在 V1 支持范围内保留类型和形态 |
 | 入口 | `to_json_value*` | `ValueWire*V1` 与有界编解码 helper |
 
-自然 JSON 将运行时值投影成 `serde_json::Value`，并按字典序输出字符串 map 和 JSON object 的 key；
+自然 JSON 将运行时值投影成 `serde_json::Value`。具体集合始终输出数组，标量 `Json` 值则可以输出数组或对象；
+标量和集合的 unset 值均输出 JSON `null`。它按字典序输出字符串 map 和 JSON object 的 key；
 同时拒绝非有限浮点，并对完整投影使用同一 conversion budget。JSON object 投影在每个 frame 的最终
 map 中直接保存已完成子值，并在该层 frame 完成时排序。StringMap 投影先排序借用条目再填充输出 map，
 因为在统一 `preserve_order` 配置下，填充后排序的基准出现了回退。仅凭 JSON 无法
@@ -367,7 +368,8 @@ Fallback 遵循以下真值表：
 
 | 源状态 | 严格 `get_or*` | 转换 `to_*_or*` |
 | --- | --- | --- |
-| 未设置的标量或集合 | 默认值 | 默认值 |
+| 声明类型匹配的未设置标量或集合 | 默认值 | 默认值 |
+| 声明类型不匹配的未设置标量或集合 | `TypeMismatch`（不调用惰性默认回调） | 判定为可回退的 `Missing` 时使用默认值 |
 | 具体空集合读取首项 | 错误 | 错误 |
 | 策略判定为 missing 的标量 | 不适用 | 默认值 |
 | 策略判定为 missing 的集合元素（包括第 0 项） | 错误 | 错误 |

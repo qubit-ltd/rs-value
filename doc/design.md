@@ -184,14 +184,16 @@ Natural JSON and Wire JSON solve different boundary problems.
 | --- | --- | --- |
 | Primary goal | Interoperate with ordinary JSON consumers | Reconstruct runtime type and shape |
 | Type tags | Omitted | Preserved |
-| Scalar/collection shape | Expressed only by JSON scalar/array syntax | Explicit `scalar` or `collection` tag |
+| Scalar/collection shape | Concrete collections are arrays; a scalar `Json` value may be an array or object | Explicit `scalar` or `collection` tag |
 | Unset | Projects to JSON `null` | Preserves `Unset(DataType)` |
 | Round trip | Intentionally lossy | Type- and shape-preserving within V1 support |
 | Entry point | `to_json_value*` | `ValueWire*V1` plus bounded encode/decode helpers |
 
-Natural JSON is a projection into `serde_json::Value`. It emits string-map and
-JSON object keys in dictionary order, rejects non-finite floats, and applies
-one conversion budget across a complete projection. JSON object projection
+Natural JSON is a projection into `serde_json::Value`. Concrete collections
+always project to arrays, while a scalar `Json` value may project to an array
+or object. Scalar and collection unset values both project to JSON `null`. It
+emits string-map and JSON object keys in dictionary order, rejects non-finite
+floats, and applies one conversion budget across a complete projection. JSON object projection
 stores completed children in each frame's final map and sorts that map when
 the frame finishes. StringMap projection sorts borrowed entries before it
 populates the output map because sorting the populated map regressed the
@@ -480,7 +482,8 @@ Fallback behavior follows this truth table:
 
 | Source state | Strict `get_or*` | Conversion `to_*_or*` |
 | --- | --- | --- |
-| Unset scalar or collection | Default | Default |
+| Unset scalar or collection with matching declared type | Default | Default |
+| Unset scalar or collection with a different declared type | `TypeMismatch` (lazy default is not called) | Default when classified as defaultable `Missing` |
 | Concrete empty collection, first-item read | Error | Error |
 | Policy-missing scalar | Not applicable | Default |
 | Policy-missing collection item, including index 0 | Error | Error |

@@ -879,8 +879,8 @@ assert_eq!(
 ```
 
 生成的字符串依次是 `42`、`"localhost"`、`null`、`[8080,8081]` 和
-`{"a":"1","z":"26"}`。标量保持标量形态，未设置值变成 `null`，具体集合始终变成数组，
-字符串 map 的 key 按字典序输出。
+`{"a":"1","z":"26"}`。标量保留自身的 JSON 形态（标量 `Json` 值本身也可以是数组或对象），
+未设置的标量或集合变成 `null`，具体集合始终变成数组。字符串 map 的 key 按字典序输出。
 
 对于单个 map 值，也可以这样构造：
 
@@ -895,8 +895,8 @@ let json = value.to_json_value()?;
 assert_eq!(json.to_string(), r#"{"host":"localhost"}"#);
 ```
 
-自然 JSON 刻意丢弃运行时 `DataType` 标签。未设置值会投影为 `null`，每个具体集合都会投影
-为数组，单元素集合也不例外。必须恢复 `DataType`、unset 状态或形态时，应改用 Wire V1。
+自然 JSON 刻意丢弃运行时 `DataType` 标签。未设置的标量或集合会投影为 `null`，每个具体集合都会投影
+为数组，单元素集合也不例外；标量 `Json` 值则可以投影为数组或对象。必须恢复 `DataType`、unset 状态或形态时，应改用 Wire V1。
 
 <a id="errors-and-diagnostics"></a>
 ## 错误与诊断

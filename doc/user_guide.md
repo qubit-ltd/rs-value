@@ -1004,9 +1004,10 @@ assert_eq!(
 ```
 
 The resulting strings are `42`, `"localhost"`, `null`, `[8080,8081]`, and
-`{"a":"1","z":"26"}` respectively. A scalar remains a scalar, an unset
-value becomes `null`, a concrete collection always becomes an array, and
-string-map keys are emitted in dictionary order.
+`{"a":"1","z":"26"}` respectively. Scalar values retain their JSON shape
+(a scalar `Json` value may itself be an array or object), an unset scalar or
+collection becomes `null`, and every concrete collection becomes an array.
+String-map keys are emitted in dictionary order.
 
 For a single map value, the equivalent construction is:
 
@@ -1021,10 +1022,10 @@ let json = value.to_json_value()?;
 assert_eq!(json.to_string(), r#"{"host":"localhost"}"#);
 ```
 
-Natural JSON intentionally loses the runtime `DataType` tag. An unset value
-projects to `null`, and every concrete collection projects to an array,
-including a one-item collection. Use Wire V1 when those distinctions must be
-reconstructed.
+Natural JSON intentionally loses the runtime `DataType` tag. An unset scalar
+or collection projects to `null`, and every concrete collection projects to an
+array, including a one-item collection. A scalar `Json` value may project to
+an array or object. Use Wire V1 when those distinctions must be reconstructed.
 
 <a id="errors-and-diagnostics"></a>
 ## Errors and diagnostics
