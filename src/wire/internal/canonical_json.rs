@@ -56,6 +56,24 @@ impl Serialize for CanonicalJson<'_> {
 
 impl CanonicalJson<'_> {
     /// Serializes this node after the outer call has ensured stack headroom.
+    ///
+    /// # Type Parameters
+    ///
+    /// * `S` - Serializer that receives this node's canonical representation.
+    ///
+    /// # Parameters
+    ///
+    /// * `self` - JSON node to serialize.
+    /// * `serializer` - Serializer that receives the node.
+    ///
+    /// # Returns
+    ///
+    /// The serializer's successful output.
+    ///
+    /// # Errors
+    ///
+    /// Returns `S::Error` if number validation fails or the serializer rejects
+    /// this node or any of its children.
     fn serialize_inner<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: Serializer,

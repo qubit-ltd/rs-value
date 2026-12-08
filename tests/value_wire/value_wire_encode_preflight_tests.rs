@@ -40,7 +40,6 @@ use qubit_value::Value;
 use qubit_value::ValueContainer;
 use qubit_value::ValueWireEncodePreflight;
 use qubit_value::ValueWirePayloadRefV1;
-#[cfg(feature = "converter")]
 use qubit_value::ValueWirePayloadV1;
 use qubit_value::ValueWireRefV1;
 use qubit_value::ValueWireV1;
@@ -1200,9 +1199,7 @@ fn test_wire_encoder_deep_json_child() {
         )
         .expect("bounded encoding must accept the configured depth and output size");
     let mut expected = br#"{"scalar":{"json":"#.to_vec();
-    for _ in 0..DEPTH {
-        expected.push(b'[');
-    }
+    expected.extend(std::iter::repeat_n(b'[', DEPTH));
     expected.extend_from_slice(b"true");
     expected.extend(std::iter::repeat_n(b']', DEPTH));
     expected.extend_from_slice(b"}}");
