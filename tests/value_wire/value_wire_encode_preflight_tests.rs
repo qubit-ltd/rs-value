@@ -40,6 +40,7 @@ use qubit_value::Value;
 use qubit_value::ValueContainer;
 use qubit_value::ValueWireEncodePreflight;
 use qubit_value::ValueWirePayloadRefV1;
+#[cfg(feature = "converter")]
 use qubit_value::ValueWirePayloadV1;
 use qubit_value::ValueWireRefV1;
 use qubit_value::ValueWireV1;
@@ -312,6 +313,9 @@ fn test_preflight_fixed_object_key_payload_and_output_boundaries() {
 
 #[cfg(feature = "converter")]
 const DEEP_PREFLIGHT_CHILD_ENV: &str = "QUBIT_VALUE_DEEP_PREFLIGHT_CHILD";
+
+#[cfg(feature = "converter")]
+const DEEP_WIRE_ENCODE_CHILD_ENV: &str = "QUBIT_VALUE_DEEP_WIRE_ENCODE_CHILD";
 
 #[test]
 fn test_preflight_accepts_encoded_uint128_with_small_number_limit() {
@@ -1156,6 +1160,65 @@ fn test_preflight_handles_deep_json_without_recursion() {
         "iterative child did not complete all stages: {}",
         String::from_utf8_lossy(&iterative.stderr),
     );
+}
+
+#[test]
+#[cfg(feature = "converter")]
+fn test_wire_encoder_handles_deep_json_without_recursion() {
+    let output = run_isolated_test(
+        "value_wire::value_wire_encode_preflight_tests::test_wire_encoder_deep_json_child",
+        DEEP_WIRE_ENCODE_CHILD_ENV,
+    );
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        output.status.success(),
+        "deep Wire encoding failed: {stderr}"
+    );
+    assert!(
+        stderr.contains("done"),
+        "deep Wire child did not complete: {stderr}"
+    );
+}
+
+#[test]
+#[cfg(feature = "converter")]
+#[ignore = "run only through test_wire_encoder_handles_deep_json_without_recursion"]
+fn test_wire_encoder_deep_json_child() {
+    assert!(var_os(DEEP_WIRE_ENCODE_CHILD_ENV).is_some());
+    const DEPTH: usize = 10_000;
+    let value = ManuallyDrop::new(
+        ValueWirePayloadV1::try_from(Value::from_json_value(build_deep_json(DEPTH)))
+            .expect("deep JSON must have a wire representation"),
+    );
+    eprintln!("encoding depth={DEPTH}");
+    let bytes = value
+        .to_json_vec_with_limits(
+            JsonEncodeLimits::builder()
+                .max_depth(DEPTH + 3)
+                .max_output_bytes(30_000)
+                .build(),
+        )
+        .expect("bounded encoding must accept the configured depth and output size");
+    let mut expected = br#"{"scalar":{"json":"#.to_vec();
+    for _ in 0..DEPTH {
+        expected.push(b'[');
+    }
+    expected.extend_from_slice(b"true");
+    expected.extend(std::iter::repeat_n(b']', DEPTH));
+    expected.extend_from_slice(b"}}");
+    assert!(
+        bytes == expected,
+        "deep Wire bytes changed: actual_len={}, expected_len={}, first_difference={:?}, actual_suffix={:?}, expected_suffix={:?}",
+        bytes.len(),
+        expected.len(),
+        bytes
+            .iter()
+            .zip(&expected)
+            .position(|(actual, expected)| actual != expected),
+        &bytes[bytes.len().saturating_sub(16)..],
+        &expected[expected.len().saturating_sub(16)..],
+    );
+    eprintln!("encoded and verified exact bytes; done");
 }
 
 #[test]
