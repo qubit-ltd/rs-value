@@ -14,6 +14,7 @@ use serde::ser::SerializeMap;
 use serde::ser::SerializeSeq;
 use serde::ser::Serializer;
 use serde_json::Value;
+use stacker::maybe_grow;
 
 /// Borrows a JSON value while recursively sorting object keys.
 ///
@@ -46,6 +47,16 @@ impl Serialize for CanonicalJson<'_> {
     /// Returns `S::Error` if a number cannot round-trip through the wire number
     /// model or if the destination serializer rejects any part of the tree.
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        maybe_grow(32 * 1024, 1024 * 1024, || self.serialize_inner(serializer))
+    }
+}
+
+impl CanonicalJson<'_> {
+    /// Serializes this node after the outer call has ensured stack headroom.
+    fn serialize_inner<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: Serializer,
     {
