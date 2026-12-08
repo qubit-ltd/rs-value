@@ -60,8 +60,8 @@ const PROFILES: &[Profile] = &[
             "qubit-datatype|0.16|converter|false",
             "bigdecimal|0.4||true",
             "qubit-budget|0.10|json|true",
-            "qubit-json|0.12||true",
-            "qubit-redact|0.10||false",
+            "qubit-json|0.13||true",
+            "qubit-redact|^0.11||false",
             "serde|1.0|derive|true",
             "serde_json|1.0||true",
             "time|0.3|parsing|true",
@@ -92,7 +92,7 @@ const PROFILES: &[Profile] = &[
             ("doc/user_guide.md", "redacted-output"),
             ("doc/user_guide.zh_CN.md", "redacted-output"),
         ],
-        dependencies: &["qubit-value|0.14|redact|false", "qubit-redact|0.10||false"],
+        dependencies: &["qubit-value|0.14|redact|false", "qubit-redact|^0.11||false"],
     },
 ];
 
@@ -568,7 +568,7 @@ mod tests {
     #[test]
     fn test_consumer_manifest_registry_dependencies() {
         let root = super::Path::new(env!("CARGO_MANIFEST_DIR"));
-        let declarations = "[dependencies]\nqubit-value = { version = \"0.14\", default-features = false, features = [\"redact\"] }\nqubit-redact = { version = \"0.10\", default-features = false }";
+        let declarations = "[dependencies]\nqubit-value = { version = \"0.14\", default-features = false, features = [\"redact\"] }\nqubit-redact = { version = \"^0.11\", default-features = false }";
         let manifest = super::consumer_manifest(root, "redacted-output", declarations).unwrap();
         let parsed = manifest.parse::<super::Table>().unwrap();
         assert!(
@@ -579,7 +579,7 @@ mod tests {
         let value = dependencies["qubit-value"].as_table().unwrap();
         assert_eq!(value["path"].as_str(), Some(root.to_str().unwrap()));
         let redact = dependencies["qubit-redact"].as_table().unwrap();
-        assert_eq!(redact["version"].as_str(), Some("0.10"));
+        assert_eq!(redact["version"].as_str(), Some("^0.11"));
         assert_eq!(redact["default-features"].as_bool(), Some(false));
         assert!(!redact.contains_key("features"));
         assert!(!redact.contains_key("path"));
@@ -746,8 +746,8 @@ mod tests {
                 "qubit-datatype|0.16|converter|false",
                 "bigdecimal|0.4||true",
                 "qubit-budget|0.10|json|true",
-                "qubit-json|0.12||true",
-                "qubit-redact|0.10||false",
+                "qubit-json|0.13||true",
+                "qubit-redact|^0.11||false",
                 "serde|1.0|derive|true",
                 "serde_json|1.0||true",
                 "time|0.3|parsing|true",

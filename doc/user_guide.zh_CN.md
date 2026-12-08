@@ -142,8 +142,8 @@ qubit-value = { version = "0.14", features = ["all"] }
 qubit-datatype = { version = "0.16", default-features = false, features = ["converter"] }
 bigdecimal = "0.4"
 qubit-budget = { version = "0.10", features = ["json"] }
-qubit-json = "0.12"
-qubit-redact = { version = "0.10", default-features = false }
+qubit-json = "0.13"
+qubit-redact = { version = "^0.11", default-features = false }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 time = { version = "^0.3", features = ["parsing"] }
@@ -765,7 +765,7 @@ Wire 的 `JsonEncodeLimits` 或 rs-json 的有界编码器；`ConversionLimits` 
 ```toml
 [dependencies]
 qubit-value = { version = "0.14", default-features = false, features = ["redact"] }
-qubit-redact = { version = "0.10", default-features = false }
+qubit-redact = { version = "^0.11", default-features = false }
 ```
 
 如果要在日志或诊断信息中显示一个值，应先明确哪些具名字段属于敏感信息，再用

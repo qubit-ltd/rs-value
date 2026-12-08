@@ -149,8 +149,8 @@ qubit-value = { version = "0.14", features = ["all"] }
 qubit-datatype = { version = "0.16", default-features = false, features = ["converter"] }
 bigdecimal = "0.4"
 qubit-budget = { version = "0.10", features = ["json"] }
-qubit-json = "0.12"
-qubit-redact = { version = "0.10", default-features = false }
+qubit-json = "0.13"
+qubit-redact = { version = "^0.11", default-features = false }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 time = { version = "^0.3", features = ["parsing"] }
@@ -881,7 +881,7 @@ This example uses the `redact` feature and `qubit-redact` directly:
 ```toml
 [dependencies]
 qubit-value = { version = "0.14", default-features = false, features = ["redact"] }
-qubit-redact = { version = "0.10", default-features = false }
+qubit-redact = { version = "^0.11", default-features = false }
 ```
 
 When a value is shown in logs or diagnostics, define which named fields are
