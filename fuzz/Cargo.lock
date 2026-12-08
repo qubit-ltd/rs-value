@@ -459,6 +459,7 @@ dependencies = [
  "qubit-redact",
  "serde",
  "serde_json",
+ "stacker",
  "thiserror",
  "time",
  "url",
