@@ -479,6 +479,66 @@ fn test_preflight_big_decimal_small_coefficients_and_rollback() {
             .expect_err("reference third decimal must exceed cumulative payload bytes"),
         JsonResource::PayloadBytes,
     );
+
+    for resource in [JsonResource::Nodes, JsonResource::OutputBytes] {
+        let maximum = (0..=256)
+            .find(|maximum| {
+                let limits = match resource {
+                    JsonResource::Nodes => ValueWireV1::default_json_encode_limits()
+                        .into_builder()
+                        .max_string_bytes(64)
+                        .max_nodes(*maximum)
+                        .build(),
+                    JsonResource::OutputBytes => ValueWireV1::default_json_encode_limits()
+                        .into_builder()
+                        .max_string_bytes(64)
+                        .max_output_bytes(*maximum)
+                        .build(),
+                    _ => unreachable!(),
+                };
+                let mut reference = ValueWireEncodePreflight::new(limits);
+                reference.check_value(&small).is_ok()
+                    && reference.check_value(&small).is_ok()
+                    && matches!(
+                        reference.check_value(&small),
+                        Err(MeasuredBudgetError::Budget(BudgetError::LimitExceeded {
+                            resource: actual,
+                            ..
+                        })) if actual == resource
+                    )
+            })
+            .expect("two small decimals must fit before the third exhausts the resource");
+        let limits = match resource {
+            JsonResource::Nodes => ValueWireV1::default_json_encode_limits()
+                .into_builder()
+                .max_string_bytes(64)
+                .max_nodes(maximum)
+                .build(),
+            JsonResource::OutputBytes => ValueWireV1::default_json_encode_limits()
+                .into_builder()
+                .max_string_bytes(64)
+                .max_output_bytes(maximum)
+                .build(),
+            _ => unreachable!(),
+        };
+        let mut checker = ValueWireEncodePreflight::new(limits);
+        checker.check_value(&small).expect("initial small decimal must fit");
+        assert_limit_exceeded(
+            checker
+                .check_value(&large)
+                .expect_err("large coefficient must be rejected"),
+            JsonResource::StringBytes,
+        );
+        checker
+            .check_value(&small)
+            .expect("failed check must restore the resource counter");
+        assert_limit_exceeded(
+            checker
+                .check_value(&small)
+                .expect_err("third small decimal must exceed the cumulative resource"),
+            resource,
+        );
+    }
 }
 
 #[test]
