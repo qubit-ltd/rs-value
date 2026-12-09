@@ -58,8 +58,8 @@
 //!   decoders: malformed envelope input gets the fixed `invalid qubit-value
 //!   wire envelope` diagnostic, while a structurally valid envelope with an
 //!   unsupported version reports that version's `u8` value. The payload seed
-//!   preserves the supplied deserializer's errors. Named wrappers
-//!   have their own Serde implementations and do not inherit the bounded JSON
+//!   preserves the supplied deserializer's errors. Named wrappers have their
+//!   own Serde implementations and do not inherit the bounded JSON
 //!   version-dispatch guarantee. For standalone input, use the bounded JSON
 //!   helpers on [`ValueWireV1`]: they validate the complete document and limits
 //!   before dispatching the version, and identify supported-width future
