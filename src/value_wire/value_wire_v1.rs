@@ -66,9 +66,11 @@ use crate::ValueContainer;
 /// resource limits, and the exact `version`/`value` envelope before
 /// dispatching its `u8` version. A well-formed envelope with another version
 /// returns `ValueWireDecodeError::UnsupportedVersion` without interpreting
-/// its payload shape. The generic Serde seed retains its streaming visitor and
-/// fixed safe diagnostics; it does not promise this JSON-specific dispatch
-/// order or structured error category.
+/// its payload shape. The generic Serde seed retains its streaming visitor:
+/// malformed envelopes use the fixed `invalid qubit-value wire envelope`
+/// diagnostic, while a well-formed envelope with an unsupported `u8` version
+/// produces a general Serde diagnostic containing that version value. It does
+/// not promise this JSON-specific dispatch order or structured error category.
 ///
 /// # Examples
 ///
