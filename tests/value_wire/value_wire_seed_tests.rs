@@ -10,17 +10,27 @@
 
 use std::fmt::Formatter;
 use std::fmt::Result as FmtResult;
+#[cfg(feature = "json")]
+use std::process::Command;
 use std::time::Duration;
 
 #[cfg(feature = "big-decimal")]
 use bigdecimal::BigDecimal;
 #[cfg(feature = "big-decimal")]
 use num_bigint::BigInt;
+#[cfg(feature = "json")]
+use qubit_budget::BudgetError;
+#[cfg(feature = "json")]
+use qubit_budget::json::JsonResource;
 use qubit_value::MultiValues;
 use qubit_value::NamedMultiValues;
 use qubit_value::NamedValue;
 use qubit_value::Value;
 use qubit_value::ValueContainer;
+#[cfg(feature = "json")]
+use qubit_value::ValueWireDecodeError;
+#[cfg(feature = "json")]
+use qubit_value::ValueWirePayloadV1;
 use qubit_value::ValueWirePayloadV1Seed;
 use qubit_value::ValueWireV1;
 use qubit_value::ValueWireV1Seed;
@@ -48,6 +58,72 @@ fn test_value_wire_payload_v1_seed_decodes_scalar_shape() {
         .expect("the valid scalar V1 payload should decode");
 
     assert_eq!(payload.into_container(), ValueContainer::from(7_i32));
+}
+
+#[cfg(feature = "json")]
+#[test]
+fn test_value_wire_payload_v1_seed_decodes_nested_json_on_a_small_stack() {
+    const CHILD_ENV: &str = "QUBIT_VALUE_SMALL_STACK_SEED_PROBE";
+    const TEST_NAME: &str =
+        "value_wire::value_wire_seed_tests::test_value_wire_payload_v1_seed_decodes_nested_json_on_a_small_stack";
+    const STACK_OVERFLOW_DEPTH: usize = 35;
+
+    if std::env::var_os(CHILD_ENV).is_some() {
+        let nested = format!(
+            "{}0{}",
+            "[".repeat(STACK_OVERFLOW_DEPTH),
+            "]".repeat(STACK_OVERFLOW_DEPTH)
+        );
+        let input = [r#"{"scalar":{"json":"#, &nested, "}}"].concat();
+        let mut deserializer = JsonDeserializer::from_str(&input);
+        let payload = ValueWirePayloadV1Seed::new()
+            .deserialize(&mut deserializer)
+            .expect("nested JSON should decode through the public payload seed");
+        assert_eq!(payload.into_container().data_type(), qubit_datatype::DataType::Json);
+        return;
+    }
+
+    let output = Command::new(std::env::current_exe().expect("test executable path should exist"))
+        .args(["--exact", TEST_NAME, "--nocapture"])
+        .env(CHILD_ENV, "1")
+        .env("RUST_MIN_STACK", "65536")
+        .output()
+        .expect("the isolated small-stack probe should start");
+    assert!(
+        output.status.success(),
+        "small-stack payload decode overflowed at depth {STACK_OVERFLOW_DEPTH}: status={:?}, stdout={}, stderr={}",
+        output.status,
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr),
+    );
+
+    for (depth, expected_resource_error) in [(33, false), (65, true)] {
+        let nested = format!("{}0{}", "[".repeat(depth), "]".repeat(depth));
+        let input = [r#"{"scalar":{"json":"#, &nested, "}}"].concat();
+        let result = ValueWirePayloadV1::decode_json_slice(input.as_bytes());
+        if expected_resource_error {
+            assert!(
+                matches!(
+                    result,
+                    Err(ValueWireDecodeError::Budget(
+                        BudgetError::LimitExceeded {
+                            resource: JsonResource::Depth,
+                            ..
+                        } | BudgetError::Insufficient {
+                            resource: JsonResource::Depth,
+                            ..
+                        }
+                    ))
+                ),
+                "depth {depth} must retain the default JSON depth rejection: {result:?}",
+            );
+        } else {
+            assert!(
+                result.is_ok(),
+                "depth {depth} should remain within the default limit: {result:?}"
+            );
+        }
+    }
 }
 
 #[test]
