@@ -55,8 +55,10 @@
 //!   equivalence class. Other Serde formats are representations outside this
 //!   byte stability contract. Legacy bare enum forms are rejected.
 //! - [`ValueWireV1Seed`] and [`ValueWirePayloadV1Seed`] serve generic Serde
-//!   decoders: the envelope seed keeps fixed safe diagnostics, while the
-//!   payload seed preserves the supplied deserializer's errors. Named wrappers
+//!   decoders: malformed envelope input gets the fixed `invalid qubit-value
+//!   wire envelope` diagnostic, while a structurally valid envelope with an
+//!   unsupported version reports that version's `u8` value. The payload seed
+//!   preserves the supplied deserializer's errors. Named wrappers
 //!   have their own Serde implementations and do not inherit the bounded JSON
 //!   version-dispatch guarantee. For standalone input, use the bounded JSON
 //!   helpers on [`ValueWireV1`]: they validate the complete document and limits
