@@ -234,6 +234,7 @@ explicitly empty collection also remains an error for first-item reads. See the
 
 - [English user guide](doc/user_guide.md)
 - [Architecture and Wire design](doc/design.md)
+- [Coverage report guide](doc/coverage-guide.md)
 - [中文用户手册](doc/user_guide.zh_CN.md)
 - [API documentation](https://docs.rs/qubit-value)
 - [`qubit-datatype` conversion contract](https://docs.rs/qubit-datatype/latest/qubit_datatype/)

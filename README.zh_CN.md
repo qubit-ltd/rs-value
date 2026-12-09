@@ -196,6 +196,7 @@ Wire 操作应使用新的有界 session。Wire DTO 实现 `Serialize`，但不�
 
 - [中文用户手册](doc/user_guide.zh_CN.md)
 - [架构与 Wire 设计](doc/design.zh_CN.md)
+- [覆盖率报告指南](doc/coverage-guide.md)
 - [English user guide](doc/user_guide.md)
 - [API 文档](https://docs.rs/qubit-value)
 - [`qubit-datatype` 转换契约](https://docs.rs/qubit-datatype/latest/qubit_datatype/)
