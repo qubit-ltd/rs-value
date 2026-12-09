@@ -21,9 +21,12 @@ use super::deserialize_wire;
 /// for the surrounding document. For complete JSON input, prefer the bounded
 /// JSON decode helpers on `ValueWireV1`.
 ///
-/// Errors from decoding the envelope use a fixed diagnostic so malformed
-/// field names and values from untrusted input are not disclosed. Bounded
-/// helpers provide richer safe metadata through `InvalidJson`. Resource
+/// Malformed envelope input uses the fixed `invalid qubit-value wire
+/// envelope` diagnostic, so field names and values from untrusted input are
+/// not disclosed. A structurally valid envelope with an unsupported version
+/// reports the received `u8` in an `unsupported qubit-value wire version`
+/// diagnostic. Bounded helpers provide richer safe metadata through
+/// `InvalidJson`. Resource
 /// limits do not sanitize diagnostics, and reader or writer I/O sources may
 /// contain application-defined details that require the application's logging
 /// policy.
