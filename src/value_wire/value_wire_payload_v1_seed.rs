@@ -98,14 +98,11 @@ impl<'de> DeserializeSeed<'de> for ValueWirePayloadV1Seed {
     where
         D: Deserializer<'de>,
     {
+        let deserialize_shape = || WireShapeOwned::deserialize(deserializer);
         #[cfg(feature = "json")]
-        let shape = stacker::maybe_grow(
-            64 * 1024,
-            1024 * 1024,
-            || WireShapeOwned::deserialize(deserializer),
-        )?;
+        let shape = stacker::maybe_grow(64 * 1024, 1024 * 1024, deserialize_shape)?;
         #[cfg(not(feature = "json"))]
-        let shape = WireShapeOwned::deserialize(deserializer)?;
+        let shape = deserialize_shape()?;
 
         Ok(ValueWirePayloadV1::from_decoded(shape.into()))
     }
