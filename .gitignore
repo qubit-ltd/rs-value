@@ -111,3 +111,6 @@ external/
 /public/
 /pages-artifact.tar.gz
 __pycache__/
+
+# Temporary coverage snapshots
+/.coverage-run-*/coverage.json.before
