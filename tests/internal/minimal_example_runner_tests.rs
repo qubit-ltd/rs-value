@@ -571,24 +571,27 @@ fn require_negative_diagnostic(
             continue;
         }
         let target = &record["target"];
-        if target["name"] != "main"
-            || !target["kind"]
-                .as_array()
-                .is_some_and(|kinds| kinds.iter().any(|kind| kind == "bin"))
-        {
-            continue;
-        }
-        let Some(target_source) = target["src_path"].as_str() else {
-            continue;
-        };
-        if comparable_path(Path::new(target_source)) != expected_target_source {
-            continue;
-        }
-        saw_target = true;
         let message = &record["message"];
         if message["level"] != "error" {
             continue;
         }
+        let is_expected_target = target["name"] == "main"
+            && target["kind"]
+                .as_array()
+                .is_some_and(|kinds| kinds.iter().any(|kind| kind == "bin"))
+            && target["src_path"]
+                .as_str()
+                .is_some_and(|path| comparable_path(Path::new(path)) == expected_target_source);
+        if !is_expected_target {
+            errors.push(format!(
+                "unexpected compiler error from Cargo target {:?} at {:?} with code {:?}",
+                target["name"],
+                target["src_path"],
+                message["code"]["code"].as_str(),
+            ));
+            continue;
+        }
+        saw_target = true;
         let primary_spans = message["spans"]
             .as_array()
             .into_iter()
@@ -603,6 +606,7 @@ fn require_negative_diagnostic(
             })
             .collect::<Vec<_>>();
         if source_spans.is_empty() {
+            errors.push("expected Cargo target error has no primary span in its source".to_owned());
             continue;
         }
         let code = message["code"]["code"].as_str();
@@ -850,6 +854,14 @@ mod tests {
         });
         let unrelated =
             compiler_message(&source, "E0308", "to_json_value", "main", &["bin"], &path);
+        let dependency_error = compiler_message(
+            "fn dependency_error() {}",
+            "E0123",
+            "dependency_error",
+            "upstream-lib",
+            &["lib"],
+            "/dependency/src/lib.rs",
+        );
 
         let cases = [
             ("wrong code", vec![wrong_code], ""),
@@ -880,6 +892,11 @@ mod tests {
                 "",
             ),
             ("unexpected success", vec![expected.clone()], ""),
+            (
+                "expected plus dependency target error",
+                vec![expected.clone(), dependency_error],
+                "",
+            ),
             (
                 "expected plus unrelated source error",
                 vec![expected, unrelated],
