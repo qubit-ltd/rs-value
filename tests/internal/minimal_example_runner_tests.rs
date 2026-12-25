@@ -334,8 +334,12 @@ fn check_consumer(
     document: &str,
     example: &MarkdownExample,
     declarations: &str,
-) -> Result<(), String> {
-    let bin = format!("{}_{}", profile.replace('-', "_"), language_suffix(document));
+) -> Result<process::Output, String> {
+    let bin = format!(
+        "{}_{}",
+        profile.replace('-', "_"),
+        language_suffix(document)
+    );
     let fixture = temp_root.join(profile).join(language_suffix(document));
     fs::create_dir_all(fixture.join("src/bin")).map_err(|error| error.to_string())?;
     let dependency_block = local_dependency_block(root, declarations)?;
@@ -353,7 +357,7 @@ fn check_consumer(
         .map(PathBuf::from)
         .unwrap_or_else(|| fixture.join("target"));
     let output = Command::new(&cargo)
-        .args(["check", "--manifest-path"])
+        .args(["check", "--message-format=json", "--manifest-path"])
         .arg(fixture.join("Cargo.toml"))
         .args(["--bin", "main"])
         .env("CARGO_TARGET_DIR", &target)
@@ -361,19 +365,12 @@ fn check_consumer(
         .output()
         .map_err(|error| {
             format!(
-                "cannot run cargo for {document} example `{}` profile `{profile}`: {error}",
-                example.id
+                "cannot run cargo for {document} example `{}` profile `{profile}` with manifest {}: {error}",
+                example.id,
+                fixture.join("Cargo.toml").display(),
             )
         })?;
-    if !output.status.success() {
-        return Err(format!(
-            "{document}: example `{}` profile `{profile}` failed: cargo check --manifest-path {} --bin main\nstderr:\n{}",
-            example.id,
-            fixture.join("Cargo.toml").display(),
-            String::from_utf8_lossy(&output.stderr)
-        ));
-    }
-    Ok(())
+    Ok(output)
 }
 
 /// Checks both language examples together using only the documented dependency
@@ -502,15 +499,17 @@ fn local_dependency_block(root: &Path, declarations: &str) -> Result<String, Str
 /// APIs.
 fn check_negative_examples(root: &Path, temp_root: &Path) -> Result<(), String> {
     const QUICK_START: &str = "[dependencies]\nqubit-value = { version = \"0.14\", default-features = false, features = [\"converter\"] }\nqubit-datatype = { version = \"0.17\", default-features = false }";
-    for (id, source, expected) in [
+    for (id, source, code, expected) in [
         (
             "undeclared-crate",
             "let _: serde_json::Value = serde_json::Value::Null;",
+            "E0433",
             "serde_json",
         ),
         (
             "missing-feature",
             "let _ = qubit_value::Value::new(1).to_json_value()?;",
+            "E0599",
             "to_json_value",
         ),
     ] {
@@ -519,16 +518,166 @@ fn check_negative_examples(root: &Path, temp_root: &Path) -> Result<(), String> 
             mode: ExampleMode::Run,
             source: source.to_owned(),
         };
-        let error = check_consumer(root, temp_root, "quick-start", "README.md", &example, QUICK_START)
-            .expect_err("negative isolated consumers must fail to compile");
-        if !error.contains(expected) {
-            return Err(format!(
-                "negative example `{id}` failed for an unexpected reason: {error}"
-            ));
-        }
+        let output = check_consumer(
+            root,
+            temp_root,
+            "quick-start",
+            "README.md",
+            &example,
+            QUICK_START,
+        )?;
+        let expected_source = temp_root.join("quick-start/en/src/bin/main.rs");
+        require_negative_diagnostic(&output, &expected_source, code, expected).map_err(|error| {
+            format!(
+                "negative example `{id}` with manifest {} failed diagnostic validation: {error}",
+                temp_root.join("quick-start/en/Cargo.toml").display(),
+            )
+        })?;
         let _ = fs::remove_dir_all(temp_root.join("quick-start").join("en"));
     }
     Ok(())
+}
+
+/// Requires a failed Cargo process to report only the expected primary error
+/// for the generated `main` binary source.
+fn require_negative_diagnostic(
+    output: &process::Output,
+    expected_source: &Path,
+    expected_code: &str,
+    expected_symbol: &str,
+) -> Result<(), String> {
+    if output.status.success() {
+        return Err("cargo check unexpectedly succeeded".to_owned());
+    }
+    let source_text = fs::read_to_string(expected_source).map_err(|error| {
+        format!(
+            "cannot read expected source {}: {error}",
+            expected_source.display()
+        )
+    })?;
+    let expected_target_source = comparable_path(expected_source);
+    let mut saw_target = false;
+    let mut saw_expected = false;
+    let mut errors = Vec::new();
+    for (line_number, line) in output.stdout.split(|byte| *byte == b'\n').enumerate() {
+        if line.is_empty() {
+            continue;
+        }
+        let record: JsonValue = match from_slice(line) {
+            Ok(record) => record,
+            Err(_) => continue,
+        };
+        if record["reason"] != "compiler-message" {
+            continue;
+        }
+        let target = &record["target"];
+        if target["name"] != "main"
+            || !target["kind"]
+                .as_array()
+                .is_some_and(|kinds| kinds.iter().any(|kind| kind == "bin"))
+        {
+            continue;
+        }
+        let Some(target_source) = target["src_path"].as_str() else {
+            continue;
+        };
+        if comparable_path(Path::new(target_source)) != expected_target_source {
+            continue;
+        }
+        saw_target = true;
+        let message = &record["message"];
+        if message["level"] != "error" {
+            continue;
+        }
+        let primary_spans = message["spans"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|span| span["is_primary"] == true)
+            .collect::<Vec<_>>();
+        let source_spans = primary_spans
+            .iter()
+            .filter_map(|span| span["file_name"].as_str().map(|file| (span, file)))
+            .filter(|(_, file)| {
+                span_path(expected_source, file).as_ref() == Some(&expected_target_source)
+            })
+            .collect::<Vec<_>>();
+        if source_spans.is_empty() {
+            continue;
+        }
+        let code = message["code"]["code"].as_str();
+        if code != Some(expected_code) {
+            errors.push(format!(
+                "unexpected error code {code:?} in Cargo JSON line {}",
+                line_number + 1
+            ));
+            continue;
+        }
+        let symbol_span_matches = source_spans.iter().any(|(span, _)| {
+            let Some(start) = span["byte_start"]
+                .as_u64()
+                .and_then(|value| usize::try_from(value).ok())
+            else {
+                return false;
+            };
+            let Some(end) = span["byte_end"]
+                .as_u64()
+                .and_then(|value| usize::try_from(value).ok())
+            else {
+                return false;
+            };
+            start <= end && source_text.get(start..end) == Some(expected_symbol)
+        });
+        if !symbol_span_matches {
+            errors.push(format!(
+                "error {expected_code} has no primary span over `{expected_symbol}`"
+            ));
+            continue;
+        }
+        saw_expected = true;
+    }
+    if !saw_target {
+        return Err(format!(
+            "Cargo did not compile target bin `main` at {}\nstatus: {}\nstdout:\n{}\nstderr:\n{}",
+            expected_source.display(),
+            output.status,
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr),
+        ));
+    }
+    if !errors.is_empty() {
+        return Err(format!(
+            "target source has unexpected primary errors: {}\nstdout:\n{}\nstderr:\n{}",
+            errors.join("; "),
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr),
+        ));
+    }
+    if !saw_expected {
+        return Err(format!(
+            "no primary error {expected_code} over `{expected_symbol}` in {}\nstdout:\n{}\nstderr:\n{}",
+            expected_source.display(),
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr),
+        ));
+    }
+    Ok(())
+}
+
+/// Resolves a Cargo span path against the generated package when it is relative.
+fn span_path(expected_source: &Path, file_name: &str) -> Option<PathBuf> {
+    let path = Path::new(file_name);
+    if path.is_absolute() {
+        Some(comparable_path(path))
+    } else {
+        let package_root = expected_source.parent()?.parent()?.parent()?;
+        Some(comparable_path(&package_root.join(path)))
+    }
+}
+
+/// Canonicalizes existing paths while preserving synthetic paths in unit tests.
+fn comparable_path(path: &Path) -> PathBuf {
+    path.canonicalize().unwrap_or_else(|_| path.to_path_buf())
 }
 
 /// Maps a document path to the binary suffix used for its language.
@@ -565,6 +714,198 @@ fn temp_root() -> PathBuf {
 
 #[cfg(test)]
 mod tests {
+    use std::process::Output;
+
+    fn diagnostic_output(messages: Vec<super::JsonValue>, success: bool, stderr: &str) -> Output {
+        let status = super::Command::new(env!("CARGO"))
+            .arg(if success {
+                "--version"
+            } else {
+                "--invalid-test-option"
+            })
+            .output()
+            .unwrap()
+            .status;
+        Output {
+            status,
+            stdout: messages
+                .into_iter()
+                .map(|message| serde_json::to_vec(&message).unwrap())
+                .collect::<Vec<_>>()
+                .join(&b'\n'),
+            stderr: stderr.as_bytes().to_vec(),
+        }
+    }
+
+    fn compiler_message(
+        source: &str,
+        code: &str,
+        symbol: &str,
+        target_name: &str,
+        target_kind: &[&str],
+        src_path: &str,
+    ) -> super::JsonValue {
+        let start = source.find(symbol).unwrap();
+        serde_json::json!({
+            "reason": "compiler-message",
+            "target": {
+                "name": target_name,
+                "kind": target_kind,
+                "src_path": src_path,
+            },
+            "message": {
+                "level": "error",
+                "code": { "code": code },
+                "message": format!("cannot find `{symbol}`"),
+                "spans": [{
+                    "file_name": src_path,
+                    "byte_start": start,
+                    "byte_end": start + symbol.len(),
+                    "is_primary": true,
+                }],
+            },
+        })
+    }
+
+    fn expected_diagnostic(code: &str, symbol: &str) -> (String, String, super::JsonValue) {
+        let source = "fn main() { serde_json; to_json_value; }";
+        let path = super::temp_root().join("src/bin/main.rs");
+        super::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        super::fs::write(&path, source).unwrap();
+        let path = path.to_string_lossy().into_owned();
+        (
+            source.to_owned(),
+            path.clone(),
+            compiler_message(source, code, symbol, "main", &["bin"], &path),
+        )
+    }
+
+    #[test]
+    fn test_negative_diagnostic_accepts_expected_e0433_and_e0599() {
+        for (code, symbol) in [("E0433", "serde_json"), ("E0599", "to_json_value")] {
+            let (source, path, message) = expected_diagnostic(code, symbol);
+            let result = super::require_negative_diagnostic(
+                &diagnostic_output(vec![message], false, ""),
+                super::Path::new(&path),
+                code,
+                symbol,
+            );
+            assert!(
+                result.is_ok(),
+                "{code}/{symbol}: {result:?}; source={source}"
+            );
+            let fixture_root = super::Path::new(&path)
+                .parent()
+                .unwrap()
+                .parent()
+                .unwrap()
+                .parent()
+                .unwrap();
+            super::fs::remove_dir_all(fixture_root).unwrap();
+        }
+    }
+
+    #[test]
+    fn test_negative_diagnostic_rejects_wrong_or_unrelated_diagnostics() {
+        let (source, path, expected) = expected_diagnostic("E0433", "serde_json");
+        let wrong_code = compiler_message(&source, "E0599", "serde_json", "main", &["bin"], &path);
+        let wrong_target =
+            compiler_message(&source, "E0433", "serde_json", "other", &["bin"], &path);
+        let wrong_kind = compiler_message(&source, "E0433", "serde_json", "main", &["test"], &path);
+        let wrong_source = compiler_message(
+            &source,
+            "E0433",
+            "serde_json",
+            "main",
+            &["bin"],
+            "/fixture/src/bin/other.rs",
+        );
+        let wrong_span = serde_json::json!({
+            "reason": "compiler-message",
+            "target": { "name": "main", "kind": ["bin"], "src_path": path },
+            "message": {
+                "level": "error", "code": { "code": "E0433" },
+                "message": "missing name at a different byte range",
+                "spans": [{ "file_name": path, "byte_start": 0, "byte_end": 1, "is_primary": true }]
+            }
+        });
+        let wrong_span_file = serde_json::json!({
+            "reason": "compiler-message",
+            "target": { "name": "main", "kind": ["bin"], "src_path": path },
+            "message": {
+                "level": "error", "code": { "code": "E0433" },
+                "message": "primary span points at another file",
+                "spans": [{ "file_name": "/fixture/src/lib.rs", "byte_start": 12, "byte_end": 22, "is_primary": true }]
+            }
+        });
+        let symbol_start = source.find("serde_json").unwrap();
+        let wrong_level = serde_json::json!({
+            "reason": "compiler-message",
+            "target": { "name": "main", "kind": ["bin"], "src_path": path },
+            "message": {
+                "level": "warning", "code": { "code": "E0433" },
+                "message": "warning only",
+                "spans": [{ "file_name": path, "byte_start": symbol_start, "byte_end": symbol_start + 10, "is_primary": true }]
+            }
+        });
+        let unrelated =
+            compiler_message(&source, "E0308", "to_json_value", "main", &["bin"], &path);
+
+        let cases = [
+            ("wrong code", vec![wrong_code], ""),
+            ("non-target binary", vec![wrong_target], ""),
+            ("non-bin target", vec![wrong_kind], ""),
+            ("same target name, different source", vec![wrong_source], ""),
+            ("wrong primary span", vec![wrong_span], ""),
+            ("wrong primary span file", vec![wrong_span_file], ""),
+            ("wrong level", vec![wrong_level], ""),
+            (
+                "help text only",
+                vec![serde_json::json!({
+                    "reason": "compiler-message",
+                    "target": { "name": "main", "kind": ["bin"], "src_path": path },
+                    "message": {
+                        "level": "error", "code": { "code": "E0433" },
+                        "message": "unrelated",
+                        "rendered": "error: unrelated\nhelp: serde_json is available",
+                        "spans": []
+                    }
+                })],
+                "",
+            ),
+            ("stderr only", vec![], "error E0433: serde_json"),
+            (
+                "target not compiled",
+                vec![serde_json::json!({ "reason": "build-finished", "success": false })],
+                "",
+            ),
+            ("unexpected success", vec![expected.clone()], ""),
+            (
+                "expected plus unrelated source error",
+                vec![expected, unrelated],
+                "",
+            ),
+        ];
+        for (name, messages, stderr) in cases {
+            let success = name == "unexpected success";
+            let result = super::require_negative_diagnostic(
+                &diagnostic_output(messages, success, stderr),
+                super::Path::new(&path),
+                "E0433",
+                "serde_json",
+            );
+            assert!(result.is_err(), "{name} must be rejected: {result:?}");
+        }
+        let fixture_root = super::Path::new(&path)
+            .parent()
+            .unwrap()
+            .parent()
+            .unwrap()
+            .parent()
+            .unwrap();
+        super::fs::remove_dir_all(fixture_root).unwrap();
+    }
+
     #[test]
     fn test_consumer_manifest_registry_dependencies() {
         let root = super::Path::new(env!("CARGO_MANIFEST_DIR"));
