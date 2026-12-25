@@ -6,5 +6,5 @@
 //    Licensed under the Apache License, Version 2.0.
 // =============================================================================
 
-pub(crate) mod markdown_example_runner;
+pub(crate) mod markdown_example_runner_tests;
 pub(crate) mod minimal_example_runner_tests;

@@ -335,11 +335,7 @@ fn check_consumer(
     example: &MarkdownExample,
     declarations: &str,
 ) -> Result<process::Output, String> {
-    let bin = format!(
-        "{}_{}",
-        profile.replace('-', "_"),
-        language_suffix(document)
-    );
+    let bin = format!("{}_{}", profile.replace('-', "_"), language_suffix(document));
     let fixture = temp_root.join(profile).join(language_suffix(document));
     fs::create_dir_all(fixture.join("src/bin")).map_err(|error| error.to_string())?;
     let dependency_block = local_dependency_block(root, declarations)?;
@@ -518,14 +514,7 @@ fn check_negative_examples(root: &Path, temp_root: &Path) -> Result<(), String> 
             mode: ExampleMode::Run,
             source: source.to_owned(),
         };
-        let output = check_consumer(
-            root,
-            temp_root,
-            "quick-start",
-            "README.md",
-            &example,
-            QUICK_START,
-        )?;
+        let output = check_consumer(root, temp_root, "quick-start", "README.md", &example, QUICK_START)?;
         let expected_source = temp_root.join("quick-start/en/src/bin/main.rs");
         require_negative_diagnostic(&output, &expected_source, code, expected).map_err(|error| {
             format!(
@@ -549,12 +538,8 @@ fn require_negative_diagnostic(
     if output.status.success() {
         return Err("cargo check unexpectedly succeeded".to_owned());
     }
-    let source_text = fs::read_to_string(expected_source).map_err(|error| {
-        format!(
-            "cannot read expected source {}: {error}",
-            expected_source.display()
-        )
-    })?;
+    let source_text = fs::read_to_string(expected_source)
+        .map_err(|error| format!("cannot read expected source {}: {error}", expected_source.display()))?;
     let expected_target_source = comparable_path(expected_source);
     let mut saw_target = false;
     let mut saw_expected = false;
@@ -601,9 +586,7 @@ fn require_negative_diagnostic(
         let source_spans = primary_spans
             .iter()
             .filter_map(|span| span["file_name"].as_str().map(|file| (span, file)))
-            .filter(|(_, file)| {
-                span_path(expected_source, file).as_ref() == Some(&expected_target_source)
-            })
+            .filter(|(_, file)| span_path(expected_source, file).as_ref() == Some(&expected_target_source))
             .collect::<Vec<_>>();
         if source_spans.is_empty() {
             errors.push("expected Cargo target error has no primary span in its source".to_owned());
@@ -624,10 +607,7 @@ fn require_negative_diagnostic(
             else {
                 return false;
             };
-            let Some(end) = span["byte_end"]
-                .as_u64()
-                .and_then(|value| usize::try_from(value).ok())
-            else {
+            let Some(end) = span["byte_end"].as_u64().and_then(|value| usize::try_from(value).ok()) else {
                 return false;
             };
             start <= end && source_text.get(start..end) == Some(expected_symbol)
@@ -668,7 +648,8 @@ fn require_negative_diagnostic(
     Ok(())
 }
 
-/// Resolves a Cargo span path against the generated package when it is relative.
+/// Resolves a Cargo span path against the generated package when it is
+/// relative.
 fn span_path(expected_source: &Path, file_name: &str) -> Option<PathBuf> {
     let path = Path::new(file_name);
     if path.is_absolute() {
@@ -722,11 +703,7 @@ mod tests {
 
     fn diagnostic_output(messages: Vec<super::JsonValue>, success: bool, stderr: &str) -> Output {
         let status = super::Command::new(env!("CARGO"))
-            .arg(if success {
-                "--version"
-            } else {
-                "--invalid-test-option"
-            })
+            .arg(if success { "--version" } else { "--invalid-test-option" })
             .output()
             .unwrap()
             .status;
@@ -794,10 +771,7 @@ mod tests {
                 code,
                 symbol,
             );
-            assert!(
-                result.is_ok(),
-                "{code}/{symbol}: {result:?}; source={source}"
-            );
+            assert!(result.is_ok(), "{code}/{symbol}: {result:?}; source={source}");
             let fixture_root = super::Path::new(&path)
                 .parent()
                 .unwrap()
@@ -813,8 +787,7 @@ mod tests {
     fn test_negative_diagnostic_rejects_wrong_or_unrelated_diagnostics() {
         let (source, path, expected) = expected_diagnostic("E0433", "serde_json");
         let wrong_code = compiler_message(&source, "E0599", "serde_json", "main", &["bin"], &path);
-        let wrong_target =
-            compiler_message(&source, "E0433", "serde_json", "other", &["bin"], &path);
+        let wrong_target = compiler_message(&source, "E0433", "serde_json", "other", &["bin"], &path);
         let wrong_kind = compiler_message(&source, "E0433", "serde_json", "main", &["test"], &path);
         let wrong_source = compiler_message(
             &source,
@@ -852,8 +825,7 @@ mod tests {
                 "spans": [{ "file_name": path, "byte_start": symbol_start, "byte_end": symbol_start + 10, "is_primary": true }]
             }
         });
-        let unrelated =
-            compiler_message(&source, "E0308", "to_json_value", "main", &["bin"], &path);
+        let unrelated = compiler_message(&source, "E0308", "to_json_value", "main", &["bin"], &path);
         let dependency_error = compiler_message(
             "fn dependency_error() {}",
             "E0123",
@@ -897,11 +869,7 @@ mod tests {
                 vec![expected.clone(), dependency_error],
                 "",
             ),
-            (
-                "expected plus unrelated source error",
-                vec![expected, unrelated],
-                "",
-            ),
+            ("expected plus unrelated source error", vec![expected, unrelated], ""),
         ];
         for (name, messages, stderr) in cases {
             let success = name == "unexpected success";
