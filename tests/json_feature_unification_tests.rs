@@ -241,8 +241,8 @@ fn assert_projection_conversion_reason(error: ValueError, expected: InvalidValue
 #[cfg(feature = "converter")]
 fn assert_wide_integer_is_rejected(input: &str, expected: InvalidValueReason) {
     let number: JsonValue = from_str(input).expect("valid JSON number fixture");
-    // Without arbitrary_precision serde_json may already have rounded this integer
-    // to f64.
+    // Without arbitrary_precision serde_json may already have rounded this
+    // integer to f64.
     if to_vec(&number).expect("number must serialize").as_slice() != input.as_bytes() {
         return;
     }

@@ -9,7 +9,6 @@
 //!
 //! Tests for `to::<T>()` conversion behavior.
 
-use std::f64;
 use std::str::FromStr;
 
 #[cfg(feature = "big-decimal")]

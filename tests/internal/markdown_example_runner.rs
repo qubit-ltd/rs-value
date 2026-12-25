@@ -228,12 +228,28 @@ impl Runner {
             return Err(process_error("cargo build --lib --all-features", &build));
         }
         let mut artifacts: BTreeMap<(String, String), Vec<PathBuf>> = BTreeMap::new();
+        let mut dependency_paths = BTreeSet::new();
         for line in String::from_utf8_lossy(&build.stdout).lines() {
             let Ok(message) = from_str::<Value>(line) else {
                 continue;
             };
             if message["reason"] != "compiler-artifact" {
                 continue;
+            }
+            let Some(filenames) = message["filenames"].as_array() else {
+                continue;
+            };
+            // Cargo can place each crate in its own directory. Rustdoc needs
+            // the search paths for transitive artifacts as well as direct ones.
+            let is_proc_macro = message["target"]["kind"]
+                .as_array()
+                .is_some_and(|kinds| kinds.iter().any(|kind| kind == "proc-macro"));
+            for filename in filenames.iter().filter_map(Value::as_str) {
+                if (filename.ends_with(".rlib") || is_proc_macro)
+                    && let Some(directory) = Path::new(filename).parent()
+                {
+                    dependency_paths.insert(directory.to_path_buf());
+                }
             }
             let (Some(package_id), Some(target_name)) =
                 (message["package_id"].as_str(), message["target"]["name"].as_str())
@@ -243,21 +259,18 @@ impl Runner {
             if !package_targets.contains_key(&(package_id.to_owned(), target_name.to_owned())) {
                 continue;
             }
-            if let Some(filenames) = message["filenames"].as_array() {
-                let rlibs: Vec<PathBuf> = filenames
-                    .iter()
-                    .filter_map(|filename| filename.as_str())
-                    .filter(|filename| filename.ends_with(".rlib"))
-                    .map(PathBuf::from)
-                    .collect();
-                if !rlibs.is_empty() {
-                    artifacts.insert((package_id.to_owned(), target_name.to_owned()), rlibs);
-                }
+            let rlibs: Vec<PathBuf> = filenames
+                .iter()
+                .filter_map(Value::as_str)
+                .filter(|filename| filename.ends_with(".rlib"))
+                .map(PathBuf::from)
+                .collect();
+            if !rlibs.is_empty() {
+                artifacts.insert((package_id.to_owned(), target_name.to_owned()), rlibs);
             }
         }
 
         let mut externs = Vec::new();
-        let mut dependency_paths = BTreeSet::new();
         let mut needed = BTreeSet::new();
         needed.insert((root_package_id.to_owned(), root_target_name.clone()));
         for package in packages {

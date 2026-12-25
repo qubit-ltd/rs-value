@@ -3,7 +3,7 @@
 [![Rust CI](https://github.com/qubit-ltd/rs-value/actions/workflows/ci.yml/badge.svg)](https://github.com/qubit-ltd/rs-value/actions/workflows/ci.yml)
 [![Coverage](https://img.shields.io/endpoint?url=https://qubit-ltd.github.io/rs-value/coverage-badge.json)](https://qubit-ltd.github.io/rs-value/coverage/)
 [![Crates.io](https://img.shields.io/crates/v/qubit-value.svg?color=blue)](https://crates.io/crates/qubit-value)
-[![Rust](https://img.shields.io/badge/rust-1.94+-blue.svg?logo=rust)](https://www.rust-lang.org)
+[![Rust](https://img.shields.io/badge/rust-1.100.1+-blue.svg?logo=rust)](https://www.rust-lang.org)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 [![中文文档](https://img.shields.io/badge/文档-中文版-blue.svg)](README.zh_CN.md)
 
@@ -108,7 +108,7 @@ Add the core crate and its type vocabulary to `Cargo.toml`:
 ```toml
 [dependencies]
 qubit-value = { version = "0.14", default-features = false, features = ["converter"] }
-qubit-datatype = { version = "0.16", default-features = false }
+qubit-datatype = { version = "0.17", default-features = false }
 ```
 
 The quick-start example uses `Value::to`, so it enables `converter`. The

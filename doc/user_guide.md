@@ -113,7 +113,7 @@ The conversion example needs only these direct dependencies:
 ```toml
 [dependencies]
 qubit-value = { version = "0.14", default-features = false, features = ["converter"] }
-qubit-datatype = { version = "0.16", default-features = false, features = ["converter"] }
+qubit-datatype = { version = "0.17", default-features = false, features = ["converter"] }
 ```
 
 A `time` only consumer can construct and strictly read an instant without enabling conversion APIs:
@@ -146,11 +146,11 @@ additional crates support the Wire and embedded-document sections.
 ```toml
 [dependencies]
 qubit-value = { version = "0.14", features = ["all"] }
-qubit-datatype = { version = "0.16", default-features = false, features = ["converter"] }
+qubit-datatype = { version = "0.17", default-features = false, features = ["converter"] }
 bigdecimal = "0.4"
-qubit-budget = { version = "0.10", features = ["json"] }
-qubit-json = "0.13"
-qubit-redact = { version = "^0.11", default-features = false }
+qubit-budget = { version = "0.11", features = ["json"] }
+qubit-json = "0.14"
+qubit-redact = { version = "^0.12", default-features = false }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 time = { version = "^0.3", features = ["parsing"] }
@@ -830,7 +830,7 @@ The natural JSON example needs these direct dependencies:
 ```toml
 [dependencies]
 qubit-value = { version = "0.14", default-features = false, features = ["natural-json"] }
-qubit-datatype = { version = "0.16", default-features = false }
+qubit-datatype = { version = "0.17", default-features = false }
 ```
 
 `natural-json` is a convenience alias for `converter` + `json`. Enabling both
@@ -881,7 +881,7 @@ This example uses the `redact` feature and `qubit-redact` directly:
 ```toml
 [dependencies]
 qubit-value = { version = "0.14", default-features = false, features = ["redact"] }
-qubit-redact = { version = "^0.11", default-features = false }
+qubit-redact = { version = "^0.12", default-features = false }
 ```
 
 When a value is shown in logs or diagnostics, define which named fields are

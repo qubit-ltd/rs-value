@@ -47,12 +47,14 @@ unsafe impl GlobalAlloc for CountingAllocator {
 
     #[inline]
     unsafe fn dealloc(&self, pointer: *mut u8, layout: Layout) {
-        // SAFETY: The pointer and layout come from the caller of the global allocator.
+        // SAFETY: The pointer and layout come from the caller of the global
+        // allocator.
         unsafe { System.dealloc(pointer, layout) };
     }
 
     unsafe fn realloc(&self, pointer: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
-        // SAFETY: The pointer and layouts come from the caller of the global allocator.
+        // SAFETY: The pointer and layouts come from the caller of the global
+        // allocator.
         let result = unsafe { System.realloc(pointer, layout, new_size) };
         if !result.is_null() {
             COUNT_ALLOCATIONS.with(|enabled| {

@@ -1,14 +1,13 @@
 [package]
 name = "qubit-value"
-version = "0.14.0"
+version = "0.14.1"
 edition = "2024"
-rust-version = "1.94"
+rust-version = "1.100.1"
 autotests = false
 authors = ["Haixing Hu <starfish.hu@gmail.com>"]
 license = "Apache-2.0"
 repository = "https://github.com/qubit-ltd/rs-value"
 description = "Type-safe containers for single, multi-valued, and named runtime values"
-homepage = "https://github.com/qubit-ltd/rs-value"
 documentation = "https://docs.rs/qubit-value"
 readme = "README.md"
 keywords = ["value", "container", "type-safe", "serde", "qubit"]
@@ -84,6 +83,15 @@ name = "preflight_allocation_tests"
 path = "tests/preflight_allocation_tests.rs"
 required-features = ["big-decimal", "json"]
 
+[[test]]
+name = "natural_json_allocation_tests"
+path = "tests/natural_json_allocation_tests.rs"
+required-features = ["natural-json"]
+
+[[test]]
+name = "json_identity_allocation_tests"
+path = "tests/json_identity_allocation_tests.rs"
+required-features = ["json"]
 [features]
 default = []
 time = ["dep:time", "qubit-datatype/time"]
@@ -134,12 +142,12 @@ time = { version = "^0.3", default-features = false, features = ["std", "serde",
 url = { version = "^2.5", features = ["serde"], optional = true }
 num-bigint = { version = "^0.4", optional = true }
 bigdecimal = { version = "^0.4", optional = true }
+stacker = { version = "^0.1", optional = true }
 
 qubit-budget = { version = "^0.11", features = ["json"], optional = true }
 qubit-json = { version = "^0.14", optional = true }
-stacker = { version = "^0.1", optional = true }
-qubit-datatype = { version = "^0.16", default-features = false}
-qubit-redact = { version = "^0.11", default-features = false, optional = true }
+qubit-datatype = { version = "^0.17", default-features = false}
+qubit-redact = { version = "^0.12", default-features = false, optional = true }
 
 [dev-dependencies]
 criterion = { version = "^0.8", default-features = false }
@@ -167,12 +175,3 @@ name = "value_identity_bench"
 harness = false
 required-features = ["big-decimal", "json"]
 
-[[test]]
-name = "natural_json_allocation_tests"
-path = "tests/natural_json_allocation_tests.rs"
-required-features = ["natural-json"]
-
-[[test]]
-name = "json_identity_allocation_tests"
-path = "tests/json_identity_allocation_tests.rs"
-required-features = ["json"]
