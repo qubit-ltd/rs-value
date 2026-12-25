@@ -60,7 +60,7 @@ pub(crate) fn run_markdown_examples(
             "Markdown example execution count mismatch: expected {total}, executed {executed}"
         ));
     }
-    Ok(())
+    runner.finish()
 }
 
 /// Checks compile/run semantics and diagnostic context using synthetic success
@@ -117,10 +117,18 @@ pub(crate) struct Runner {
     rustdoc: OsString,
     externs: Vec<(String, PathBuf)>,
     dependency_paths: BTreeSet<PathBuf>,
-    _build_temp: Option<TempDir>,
+    build_temp: Option<TempDir>,
 }
 
 impl Runner {
+    /// Explicitly removes the build directory when this runner owns it.
+    fn finish(self) -> Result<(), String> {
+        if let Some(build_temp) = self.build_temp {
+            build_temp.close()?;
+        }
+        Ok(())
+    }
+
     /// Resolves Cargo metadata and builds the library artifacts passed
     /// to rustdoc.
     pub(crate) fn build(root: &Path) -> Result<Self, String> {
@@ -322,7 +330,7 @@ impl Runner {
             rustdoc,
             externs,
             dependency_paths,
-            _build_temp: build_temp,
+            build_temp,
         })
     }
 
@@ -413,7 +421,7 @@ impl Runner {
                 temp.path.display(),
             ));
         }
-        Ok(())
+        temp.close()
     }
 
     /// Removes a synthetic failure directory only after validating its parent
@@ -507,6 +515,17 @@ impl TempDir {
             parent.display()
         ))
     }
+
+    /// Removes this directory once and prevents Drop from retrying on error.
+    fn close(mut self) -> Result<(), String> {
+        self.preserve_on_drop = true;
+        fs::remove_dir_all(&self.path).map_err(|error| {
+            format!(
+                "could not remove temporary Markdown runner directory {}: {error}",
+                self.path.display()
+            )
+        })
+    }
 }
 
 impl Drop for TempDir {
@@ -514,5 +533,72 @@ impl Drop for TempDir {
         if !self.preserve_on_drop {
             let _ = fs::remove_dir_all(&self.path);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn runner(build_temp: Option<TempDir>) -> Runner {
+        Runner {
+            rustdoc: OsString::from("rustdoc"),
+            externs: Vec::new(),
+            dependency_paths: BTreeSet::new(),
+            build_temp,
+        }
+    }
+
+    #[test]
+    fn test_markdown_temp_cleanup_close_removes_directory() {
+        let temp = TempDir::create().unwrap();
+        let path = temp.path.clone();
+
+        temp.close().unwrap();
+
+        assert!(!path.exists(), "temporary directory should be removed");
+    }
+
+    #[test]
+    fn test_markdown_temp_cleanup_close_reports_path_and_does_not_retry() {
+        let temp = TempDir::create().unwrap();
+        let path = temp.path.clone();
+        fs::remove_dir(&path).unwrap();
+        fs::write(&path, "replacement file").unwrap();
+
+        let error = temp.close().unwrap_err();
+
+        assert!(error.contains(&path.display().to_string()), "error omitted path: {error}");
+        assert!(path.is_file(), "Drop retried failed explicit cleanup");
+        fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn test_markdown_temp_cleanup_finish_removes_owned_build_directory() {
+        let temp = TempDir::create().unwrap();
+        let path = temp.path.clone();
+
+        runner(Some(temp)).finish().unwrap();
+
+        assert!(!path.exists(), "runner build directory should be removed");
+    }
+
+    #[test]
+    fn test_markdown_temp_cleanup_finish_without_owned_directory_succeeds() {
+        runner(None).finish().unwrap();
+    }
+
+    #[test]
+    fn test_markdown_temp_cleanup_preserves_expected_failure_until_discarded() {
+        let mut temp = TempDir::create().unwrap();
+        let path = temp.path.clone();
+        temp.preserve_on_drop = true;
+        drop(temp);
+
+        assert!(path.is_dir(), "expected failure directory was removed on drop");
+        let error = format!("synthetic failure\ntemporary output: {}", path.display());
+        runner(None).discard_expected_failure(&error).unwrap();
+
+        assert!(!path.exists(), "discard_expected_failure did not remove directory");
     }
 }
