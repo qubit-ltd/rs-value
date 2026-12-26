@@ -174,6 +174,20 @@ fn test_non_human_readable_owned_record_sequences_require_exact_lengths() {
     }
 }
 
+#[test]
+fn test_non_human_readable_wire_records_reject_empty_sequences() {
+    let named_scalar = NamedValue::deserialize(NonHumanReadableSequence(Vec::new())).unwrap_err();
+    let named_collection = NamedMultiValues::deserialize(NonHumanReadableSequence(Vec::new())).unwrap_err();
+    let envelope = ValueWireV1Seed
+        .deserialize(NonHumanReadableSequence(Vec::new()))
+        .unwrap_err();
+
+    for error in [named_scalar, named_collection] {
+        assert!(error.to_string().contains("invalid length 0"), "{error}");
+    }
+    assert_eq!(envelope.to_string(), "invalid qubit-value wire envelope");
+}
+
 /// Exercises borrowed sequence access used by serde_json value references.
 #[test]
 fn test_non_human_readable_borrowed_named_and_wire_sequences() {
@@ -548,14 +562,44 @@ fn test_wire_instant_rejects_invalid_timestamp() {
 
 /// Removes input coordinates so malformed collection fixtures can compare error
 /// precedence.
-fn collection_payload_error_without_location(payload: &str) -> String {
+fn payload_error_without_location(payload: &str) -> String {
     crate::decode_value_wire_payload_str(payload)
-        .expect_err("invalid collection payload must be rejected")
+        .expect_err("invalid payload must be rejected")
         .to_string()
         .split(" at line ")
         .next()
         .expect("error text is nonempty")
         .to_owned()
+}
+
+#[test]
+fn test_wire_rejects_wrong_payload_shapes() {
+    for (input, expected) in [
+        (
+            r#"{"collection":{"float32":true}}"#,
+            "a sequence of finite floating-point values",
+        ),
+        (
+            r#"{"scalar":{"duration":true}}"#,
+            "duration payload record with secs and nanos fields",
+        ),
+        (r#"{"collection":{"duration":true}}"#, "a sequence of valid payloads"),
+    ] {
+        let error = payload_error_without_location(input);
+        assert!(error.contains(expected), "{input}: {error}");
+    }
+}
+
+#[cfg(feature = "url")]
+#[test]
+fn test_wire_rejects_invalid_urls_in_both_shapes() {
+    for input in [
+        r#"{"scalar":{"url":"relative/path"}}"#,
+        r#"{"collection":{"url":["https://example.com/","relative/path"]}}"#,
+    ] {
+        let error = payload_error_without_location(input);
+        assert!(error.contains("relative URL without a base"), "{input}: {error}");
+    }
 }
 
 #[cfg(feature = "time")]
@@ -571,13 +615,13 @@ fn test_wire_date_collection_reports_first_item_error_before_tail_error() {
 
     let first_only = r#"{"collection":{"date":["not-a-date"]}}"#;
     let with_tail = r#"{"collection":{"date":["not-a-date",3]}}"#;
-    let first_error = collection_payload_error_without_location(first_only);
+    let first_error = payload_error_without_location(first_only);
     let date_error = Date::parse("not-a-date", &format_description!("[year]-[month]-[day]"))
         .expect_err("invalid date text must fail to parse")
         .to_string();
     assert!(first_error.contains(&date_error), "{first_error}");
     assert!(!first_error.contains("unknown field"));
-    assert_eq!(collection_payload_error_without_location(with_tail), first_error);
+    assert_eq!(payload_error_without_location(with_tail), first_error);
 }
 
 #[test]
@@ -592,12 +636,12 @@ fn test_wire_duration_collection_reports_first_item_error_before_tail_error() {
 
     let first_only = r#"{"collection":{"duration":[{"secs":0,"nanos":1000000000}]}}"#;
     let with_tail = r#"{"collection":{"duration":[{"secs":0,"nanos":1000000000},3]}}"#;
-    let first_error = collection_payload_error_without_location(first_only);
+    let first_error = payload_error_without_location(first_only);
     assert!(
         first_error.contains("duration nanoseconds must be less than 1000000000"),
         "{first_error}"
     );
-    assert_eq!(collection_payload_error_without_location(with_tail), first_error);
+    assert_eq!(payload_error_without_location(with_tail), first_error);
 }
 
 #[cfg(feature = "big-decimal")]
@@ -613,12 +657,12 @@ fn test_wire_decimal_collection_reports_first_item_error_before_tail_error() {
 
     let first_only = r#"{"collection":{"bigdecimal":[{"coefficient":"1","scale":150001}]}}"#;
     let with_tail = r#"{"collection":{"bigdecimal":[{"coefficient":"1","scale":150001},3]}}"#;
-    let first_error = collection_payload_error_without_location(first_only);
+    let first_error = payload_error_without_location(first_only);
     assert!(
         first_error.contains("decimal scale exceeds the V1 maximum absolute scale"),
         "{first_error}"
     );
-    assert_eq!(collection_payload_error_without_location(with_tail), first_error);
+    assert_eq!(payload_error_without_location(with_tail), first_error);
 }
 
 /// Checks every feature enabled V1 payload adapter through the public wire
