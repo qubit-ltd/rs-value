@@ -13,7 +13,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - name: Install Rust
-        run: rustup toolchain install 1.94.0 --profile minimal
+        run: rustup toolchain install 1.100.1 --profile minimal
       - name: Prepare local path dependencies
         run: ./.infra/bin/prepare-local-path-dependencies.sh
       - name: Validate package archive

@@ -58,7 +58,7 @@ jobs:
             ${{ matrix.target }}-${{ matrix.profile }}-fuzz-corpus-${{ runner.os }}-
 
       - name: Install Rust nightly
-        run: rustup toolchain install nightly-2026-06-05 --profile minimal
+        run: rustup toolchain install nightly-2026-12-12 --profile minimal
 
       - name: Install cargo-fuzz
         run: cargo install cargo-fuzz --version 0.13.2 --locked
@@ -69,12 +69,12 @@ jobs:
       - name: Fuzz target
         if: matrix.profile == 'baseline'
         working-directory: fuzz
-        run: cargo +nightly-2026-06-05 fuzz run ${{ matrix.target }} -- -max_total_time=300 -max_len=4096
+        run: cargo +nightly-2026-12-12 fuzz run ${{ matrix.target }} -- -max_total_time=300 -max_len=4096
 
       - name: Fuzz target with unified JSON features
         if: matrix.profile == 'unified'
         working-directory: fuzz
-        run: cargo +nightly-2026-06-05 fuzz run ${{ matrix.target }} --features ${{ matrix.features }} -- -max_total_time=300 -max_len=4096
+        run: cargo +nightly-2026-12-12 fuzz run ${{ matrix.target }} --features ${{ matrix.features }} -- -max_total_time=300 -max_len=4096
 
       - name: Save fuzz corpus
         if: always()
