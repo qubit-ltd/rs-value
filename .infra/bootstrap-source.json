@@ -24,7 +24,7 @@
     },
     ".infra/bin/coverage.sh": {
       "executable": true,
-      "sha256": "2e297a3e8e6fa96a596520b2b5c21454b784922830677ffcf71c757ab615b0a9"
+      "sha256": "0e56dddddee87fd76477df4b615eab08b86b39f6a846811ce544f6469abbaf59"
     },
     ".infra/bin/dependency-update.sh": {
       "executable": true,
