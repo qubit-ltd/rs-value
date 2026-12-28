@@ -98,9 +98,14 @@ impl<'de> DeserializeSeed<'de> for ValueWirePayloadV1Seed {
     where
         D: Deserializer<'de>,
     {
+        // The guard runs only once, before recursive JSON decoding. Require
+        // the same headroom on the caller's stack as on a fresh stack.
+        #[cfg(feature = "json")]
+        const DECODE_STACK_SIZE: usize = 1024 * 1024;
+
         let deserialize_shape = || WireShapeOwned::deserialize(deserializer);
         #[cfg(feature = "json")]
-        let shape = stacker::maybe_grow(64 * 1024, 1024 * 1024, deserialize_shape)?;
+        let shape = stacker::maybe_grow(DECODE_STACK_SIZE, DECODE_STACK_SIZE, deserialize_shape)?;
         #[cfg(not(feature = "json"))]
         let shape = deserialize_shape()?;
 
