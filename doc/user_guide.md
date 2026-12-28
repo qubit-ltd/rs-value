@@ -9,7 +9,7 @@ fields, or other values whose concrete type is known at runtime. It explains
 how to keep those values type-safe without forcing every caller to create a
 different ad-hoc enum.
 
-The guide covers `qubit-value` 0.14. It focuses on the value layer. It does not
+The guide covers `qubit-value` ^0.15. It focuses on the value layer. It does not
 turn `qubit-value` into a configuration service, schema registry, or persistent
 database. For ready-made key-value containers built directly on `Value`, see
 [`rs-config`](https://github.com/qubit-ltd/rs-config) and
@@ -112,7 +112,7 @@ The conversion example needs only these direct dependencies:
 <!-- minimal-dependencies: conversion -->
 ```toml
 [dependencies]
-qubit-value = { version = "0.14", default-features = false, features = ["converter"] }
+qubit-value = { version = "^0.15", default-features = false, features = ["converter"] }
 qubit-datatype = { version = "0.17", default-features = false, features = ["converter"] }
 ```
 
@@ -121,7 +121,7 @@ A `time` only consumer can construct and strictly read an instant without enabli
 <!-- minimal-dependencies: time-type -->
 ```toml
 [dependencies]
-qubit-value = { version = "0.14", default-features = false, features = ["time"] }
+qubit-value = { version = "^0.15", default-features = false, features = ["time"] }
 time = { version = "^0.3", features = ["parsing"] }
 ```
 
@@ -145,7 +145,7 @@ additional crates support the Wire and embedded-document sections.
 <!-- minimal-dependencies: complete-install -->
 ```toml
 [dependencies]
-qubit-value = { version = "0.14", features = ["all"] }
+qubit-value = { version = "^0.15", features = ["all"] }
 qubit-datatype = { version = "0.17", default-features = false, features = ["converter"] }
 bigdecimal = "0.4"
 qubit-budget = { version = "0.11", features = ["json"] }
@@ -829,7 +829,7 @@ The natural JSON example needs these direct dependencies:
 <!-- minimal-dependencies: natural-json -->
 ```toml
 [dependencies]
-qubit-value = { version = "0.14", default-features = false, features = ["natural-json"] }
+qubit-value = { version = "^0.15", default-features = false, features = ["natural-json"] }
 qubit-datatype = { version = "0.17", default-features = false }
 ```
 
@@ -880,7 +880,7 @@ This example uses the `redact` feature and `qubit-redact` directly:
 <!-- minimal-dependencies: redacted-output -->
 ```toml
 [dependencies]
-qubit-value = { version = "0.14", default-features = false, features = ["redact"] }
+qubit-value = { version = "^0.15", default-features = false, features = ["redact"] }
 qubit-redact = { version = "^0.12", default-features = false }
 ```
 

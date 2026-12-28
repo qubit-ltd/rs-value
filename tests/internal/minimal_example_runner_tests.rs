@@ -19,6 +19,7 @@ use std::process::Command;
 use std::time::SystemTime;
 use std::time::UNIX_EPOCH;
 
+use semver::Version;
 use semver::VersionReq;
 use serde_json::Value as JsonValue;
 use serde_json::from_slice;
@@ -39,7 +40,7 @@ const PROFILES: &[Profile] = &[
     Profile {
         id: "quick-start",
         examples: [("README.md", "quick-start"), ("README.zh_CN.md", "quick-start")],
-        dependencies: &["qubit-value|0.14|converter|false", "qubit-datatype|0.17||false"],
+        dependencies: &["qubit-value||converter|false", "qubit-datatype|0.17||false"],
     },
     Profile {
         id: "time-type",
@@ -47,7 +48,7 @@ const PROFILES: &[Profile] = &[
             ("doc/user_guide.md", "time-type"),
             ("doc/user_guide.zh_CN.md", "time-type"),
         ],
-        dependencies: &["qubit-value|0.14|time|false", "time|0.3|parsing|true"],
+        dependencies: &["qubit-value||time|false", "time|0.3|parsing|true"],
     },
     Profile {
         id: "complete-install",
@@ -56,7 +57,7 @@ const PROFILES: &[Profile] = &[
             ("doc/user_guide.zh_CN.md", "time-type"),
         ],
         dependencies: &[
-            "qubit-value|0.14|all|true",
+            "qubit-value||all|true",
             "qubit-datatype|0.17|converter|false",
             "bigdecimal|0.4||true",
             "qubit-budget|0.11|json|true",
@@ -73,10 +74,7 @@ const PROFILES: &[Profile] = &[
             ("doc/user_guide.md", "conversion"),
             ("doc/user_guide.zh_CN.md", "conversion"),
         ],
-        dependencies: &[
-            "qubit-value|0.14|converter|false",
-            "qubit-datatype|0.17|converter|false",
-        ],
+        dependencies: &["qubit-value||converter|false", "qubit-datatype|0.17|converter|false"],
     },
     Profile {
         id: "natural-json",
@@ -84,7 +82,7 @@ const PROFILES: &[Profile] = &[
             ("doc/user_guide.md", "natural-json"),
             ("doc/user_guide.zh_CN.md", "natural-json"),
         ],
-        dependencies: &["qubit-value|0.14|natural-json|false", "qubit-datatype|0.17||false"],
+        dependencies: &["qubit-value||natural-json|false", "qubit-datatype|0.17||false"],
     },
     Profile {
         id: "redacted-output",
@@ -92,7 +90,7 @@ const PROFILES: &[Profile] = &[
             ("doc/user_guide.md", "redacted-output"),
             ("doc/user_guide.zh_CN.md", "redacted-output"),
         ],
-        dependencies: &["qubit-value|0.14|redact|false", "qubit-redact|^0.12||false"],
+        dependencies: &["qubit-value||redact|false", "qubit-redact|^0.12||false"],
     },
 ];
 
@@ -155,7 +153,7 @@ fn profile_declarations(root: &Path, profile: &Profile) -> Result<String, String
         blocks.push(block);
     }
     let block = matching_blocks(profile.id, &blocks)?;
-    validate_declarations(profile, &block)?;
+    validate_declarations(root, profile, &block)?;
     Ok(block)
 }
 
@@ -210,9 +208,9 @@ fn canonical_declarations(block: &str) -> Option<CanonicalDeclarations> {
     Some(result)
 }
 
-/// Checks dependency declarations against the exact package, version, feature
-/// and defaults contract.
-fn validate_declarations(profile: &Profile, block: &str) -> Result<(), String> {
+/// Checks dependency declarations against the package, compatible version,
+/// feature, and defaults contract.
+fn validate_declarations(root: &Path, profile: &Profile, block: &str) -> Result<(), String> {
     let mut parsed = BTreeMap::new();
     let mut in_dependencies = false;
     for line in block.lines().map(str::trim).filter(|line| !line.is_empty()) {
@@ -236,7 +234,8 @@ fn validate_declarations(profile: &Profile, block: &str) -> Result<(), String> {
             .ok_or_else(|| format!("profile `{}` has invalid version requirement `{version}`", profile.id))?;
         parsed.insert(name, (version, features, default_features));
     }
-    let expected: BTreeMap<String, (String, Vec<String>, bool)> = profile
+    let package_version = current_package_version(root)?;
+    let expected: BTreeMap<String, (Option<String>, Vec<String>, bool)> = profile
         .dependencies
         .iter()
         .map(|entry| {
@@ -251,19 +250,53 @@ fn validate_declarations(profile: &Profile, block: &str) -> Result<(), String> {
                 .map(str::to_owned)
                 .collect();
             let defaults = fields.next().unwrap() == "true";
-            (
-                name,
-                (normalize_version_requirement(&version).unwrap(), features, defaults),
-            )
+            let expected_version = if name == "qubit-value" || version.is_empty() {
+                None
+            } else {
+                Some(normalize_version_requirement(&version).unwrap())
+            };
+            (name, (expected_version, features, defaults))
         })
         .collect();
-    if parsed != expected {
+    let versions_match = expected.iter().all(|(name, (version, _, _))| {
+        let Some((actual, _, _)) = parsed.get(name) else {
+            return false;
+        };
+        match version {
+            Some(version) => actual == version,
+            None => VersionReq::parse(actual).is_ok_and(|requirement| requirement.matches(&package_version)),
+        }
+    });
+    let fields_match = parsed.iter().all(|(name, (_, features, defaults))| {
+        expected
+            .get(name)
+            .is_some_and(|(_, expected_features, expected_defaults)| {
+                features == expected_features && defaults == expected_defaults
+            })
+    });
+    if parsed.len() != expected.len() || !versions_match || !fields_match {
         return Err(format!(
-            "profile `{}` dependencies differ from the required package/version/feature set; got {parsed:?}, expected {expected:?}",
-            profile.id
+            "profile `{}` dependencies differ from the required package/version/feature set; got {parsed:?}, expected {expected:?} (qubit-value package version: {})",
+            profile.id, package_version,
         ));
     }
     Ok(())
+}
+
+/// Reads the candidate crate version from its package manifest.
+fn current_package_version(root: &Path) -> Result<Version, String> {
+    let manifest = fs::read_to_string(root.join("Cargo.toml"))
+        .map_err(|error| format!("cannot read package Cargo.toml: {error}"))?;
+    let parsed = manifest
+        .parse::<Table>()
+        .map_err(|error| format!("cannot parse package Cargo.toml: {error}"))?;
+    let value = parsed
+        .get("package")
+        .and_then(toml::Value::as_table)
+        .and_then(|package| package.get("version"))
+        .and_then(toml::Value::as_str)
+        .ok_or("package Cargo.toml has no literal package version")?;
+    Version::parse(value).map_err(|error| format!("invalid package version `{value}`: {error}"))
 }
 
 /// Parses Cargo-compatible semver requirements, treating omitted caret
@@ -494,7 +527,11 @@ fn local_dependency_block(root: &Path, declarations: &str) -> Result<String, Str
 /// Confirms isolated consumers cannot use undeclared crates or disabled feature
 /// APIs.
 fn check_negative_examples(root: &Path, temp_root: &Path) -> Result<(), String> {
-    const QUICK_START: &str = "[dependencies]\nqubit-value = { version = \"0.14\", default-features = false, features = [\"converter\"] }\nqubit-datatype = { version = \"0.17\", default-features = false }";
+    let package_version = current_package_version(root)?;
+    let quick_start = format!(
+        "[dependencies]\nqubit-value = {{ version = \"^{}.{}\", default-features = false, features = [\"converter\"] }}\nqubit-datatype = {{ version = \"0.17\", default-features = false }}",
+        package_version.major, package_version.minor
+    );
     for (id, source, code, expected) in [
         (
             "undeclared-crate",
@@ -514,7 +551,7 @@ fn check_negative_examples(root: &Path, temp_root: &Path) -> Result<(), String> 
             mode: ExampleMode::Run,
             source: source.to_owned(),
         };
-        let output = check_consumer(root, temp_root, "quick-start", "README.md", &example, QUICK_START)?;
+        let output = check_consumer(root, temp_root, "quick-start", "README.md", &example, &quick_start)?;
         let expected_source = temp_root.join("quick-start/en/src/bin/main.rs");
         require_negative_diagnostic(&output, &expected_source, code, expected).map_err(|error| {
             format!(
@@ -894,8 +931,12 @@ mod tests {
     #[test]
     fn test_consumer_manifest_registry_dependencies() {
         let root = super::Path::new(env!("CARGO_MANIFEST_DIR"));
-        let declarations = "[dependencies]\nqubit-value = { version = \"0.14\", default-features = false, features = [\"redact\"] }\nqubit-redact = { version = \"^0.12\", default-features = false }";
-        let manifest = super::consumer_manifest(root, "redacted-output", declarations).unwrap();
+        let version = super::current_package_version(root).unwrap();
+        let requirement = format!("^{}.{}", version.major, version.minor);
+        let declarations = format!(
+            "[dependencies]\nqubit-value = {{ version = \"{requirement}\", default-features = false, features = [\"redact\"] }}\nqubit-redact = {{ version = \"^0.12\", default-features = false }}"
+        );
+        let manifest = super::consumer_manifest(root, "redacted-output", &declarations).unwrap();
         let parsed = manifest.parse::<super::Table>().unwrap();
         assert!(
             !parsed.contains_key("patch"),
@@ -915,13 +956,17 @@ mod tests {
     #[test]
     fn test_consumer_manifest_candidate_path() {
         let root = super::Path::new(env!("CARGO_MANIFEST_DIR"));
-        let declarations = "[dependencies]\nqubit-value = { version = \"0.14\", default-features = false, features = [\"converter\"] }\nqubit-datatype = { version = \"0.17\", default-features = false }";
-        let manifest = super::consumer_manifest(root, "quick-start", declarations).unwrap();
+        let version = super::current_package_version(root).unwrap();
+        let requirement = format!("^{}.{}", version.major, version.minor);
+        let declarations = format!(
+            "[dependencies]\nqubit-value = {{ version = \"{requirement}\", default-features = false, features = [\"converter\"] }}\nqubit-datatype = {{ version = \"0.17\", default-features = false }}"
+        );
+        let manifest = super::consumer_manifest(root, "quick-start", &declarations).unwrap();
         let parsed = manifest.parse::<super::Table>().unwrap();
         let dependencies = parsed["dependencies"].as_table().unwrap();
         let value = dependencies["qubit-value"].as_table().unwrap();
         assert_eq!(value["path"].as_str(), Some(root.to_str().unwrap()));
-        assert_eq!(value["version"].as_str(), Some("0.14"));
+        assert_eq!(value["version"].as_str(), Some(requirement.as_str()));
         assert_eq!(value["default-features"].as_bool(), Some(false));
         assert_eq!(value["features"].as_array().unwrap()[0].as_str(), Some("converter"));
         let datatype = dependencies["qubit-datatype"].as_table().unwrap();
@@ -1009,20 +1054,30 @@ mod tests {
         let profile = super::Profile {
             id: "multi-feature",
             examples: [("README.md", "example"), ("README.zh_CN.md", "example")],
-            dependencies: &["qubit-value|0.13|converter,json|false"],
+            dependencies: &["example-package|0.13|converter,json|false"],
         };
-        let valid = "[dependencies]\nqubit-value = { version = \"0.13\", default-features = false, features = [\"converter\", \"json\"] }";
-        assert!(super::validate_declarations(&profile, valid).is_ok());
+        let valid = "[dependencies]\nexample-package = { version = \"0.13\", default-features = false, features = [\"converter\", \"json\"] }";
+        assert!(super::validate_declarations(super::Path::new(env!("CARGO_MANIFEST_DIR")), &profile, valid).is_ok());
 
-        let equivalent_caret_version = "[dependencies]\nqubit-value = { version = \"^0.13\", default-features = false, features = [\"converter\", \"json\"] }";
-        assert!(super::validate_declarations(&profile, equivalent_caret_version).is_ok());
+        let equivalent_caret_version = "[dependencies]\nexample-package = { version = \"^0.13\", default-features = false, features = [\"converter\", \"json\"] }";
+        assert!(
+            super::validate_declarations(
+                super::Path::new(env!("CARGO_MANIFEST_DIR")),
+                &profile,
+                equivalent_caret_version
+            )
+            .is_ok()
+        );
 
-        let missing_feature = "[dependencies]\nqubit-value = { version = \"0.13\", default-features = false, features = [\"converter\"] }";
-        let error = super::validate_declarations(&profile, missing_feature).unwrap_err();
+        let missing_feature = "[dependencies]\nexample-package = { version = \"0.13\", default-features = false, features = [\"converter\"] }";
+        let error =
+            super::validate_declarations(super::Path::new(env!("CARGO_MANIFEST_DIR")), &profile, missing_feature)
+                .unwrap_err();
         assert!(error.contains("dependencies differ"), "{error}");
 
-        let wrong_version = "[dependencies]\nqubit-value = { version = \"0.14\", default-features = false, features = [\"converter\", \"json\"] }";
-        let error = super::validate_declarations(&profile, wrong_version).unwrap_err();
+        let wrong_version = "[dependencies]\nexample-package = { version = \"0.14\", default-features = false, features = [\"converter\", \"json\"] }";
+        let error = super::validate_declarations(super::Path::new(env!("CARGO_MANIFEST_DIR")), &profile, wrong_version)
+            .unwrap_err();
         assert!(error.contains("dependencies differ"), "{error}");
     }
 
@@ -1047,13 +1102,16 @@ mod tests {
         let profile = super::Profile {
             id: "version-check",
             examples: [("README.md", "example"), ("README.zh_CN.md", "example")],
-            dependencies: &["qubit-value|0.16||false"],
+            dependencies: &["example-package|0.16||false"],
         };
-        let differing = "[dependencies]\nqubit-value = { version = \"=0.16.0\", default-features = false }";
-        assert!(super::validate_declarations(&profile, differing).is_err());
-        let duplicate = "[dependencies]\nqubit-value = { version = \"0.16\" }\nqubit-value = { version = \"0.16\" }";
+        let differing = "[dependencies]\nexample-package = { version = \"=0.16.0\", default-features = false }";
         assert!(
-            super::validate_declarations(&profile, duplicate)
+            super::validate_declarations(super::Path::new(env!("CARGO_MANIFEST_DIR")), &profile, differing).is_err()
+        );
+        let duplicate =
+            "[dependencies]\nexample-package = { version = \"0.16\" }\nexample-package = { version = \"0.16\" }";
+        assert!(
+            super::validate_declarations(super::Path::new(env!("CARGO_MANIFEST_DIR")), &profile, duplicate)
                 .unwrap_err()
                 .contains("repeats")
         );
@@ -1068,7 +1126,7 @@ mod tests {
                 ("doc/user_guide.zh_CN.md", "complete-install"),
             ],
             dependencies: &[
-                "qubit-value|0.14|all|true",
+                "qubit-value||all|true",
                 "qubit-datatype|0.17|converter|false",
                 "bigdecimal|0.4||true",
                 "qubit-budget|0.11|json|true",
@@ -1090,7 +1148,7 @@ mod tests {
         let profile = super::Profile {
             id: "quick-start",
             examples: [("README.md", "quick-start"), ("README.zh_CN.md", "quick-start")],
-            dependencies: &["qubit-value|0.14|converter|false", "qubit-datatype|0.17||false"],
+            dependencies: &["qubit-value||converter|false", "qubit-datatype|0.17||false"],
         };
         let result = super::profile_declarations(super::Path::new(env!("CARGO_MANIFEST_DIR")), &profile);
         assert!(result.is_ok(), "{result:?}");

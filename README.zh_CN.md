@@ -96,7 +96,7 @@ assert_eq!((first, second), (8080, 8081));
 <!-- minimal-dependencies: quick-start -->
 ```toml
 [dependencies]
-qubit-value = { version = "0.14", default-features = false, features = ["converter"] }
+qubit-value = { version = "^0.15", default-features = false, features = ["converter"] }
 qubit-datatype = { version = "0.17", default-features = false }
 ```
 

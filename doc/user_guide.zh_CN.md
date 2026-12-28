@@ -8,7 +8,7 @@
 类型只能在运行时确定，但调用方仍需要明确类型、受控转换和可预期错误时，可以使用
 `qubit-value`。
 
-本手册适用于 `qubit-value` 0.14，介绍的是值容器层本身，不会把它扩展成配置服务、schema
+本手册适用于 `qubit-value` ^0.15，介绍的是值容器层本身，不会把它扩展成配置服务、schema
 registry 或持久化数据库。需要基于 `Value` 实现的现成 key-value 容器时，请参阅文末的
 [`rs-config`](https://github.com/qubit-ltd/rs-config) 和
 [`rs-metadata`](https://github.com/qubit-ltd/rs-metadata)。
@@ -104,7 +104,7 @@ feature 选择、错误以及序列化边界，并给出完整的往返示例。
 <!-- minimal-dependencies: conversion -->
 ```toml
 [dependencies]
-qubit-value = { version = "0.14", default-features = false, features = ["converter"] }
+qubit-value = { version = "^0.15", default-features = false, features = ["converter"] }
 qubit-datatype = { version = "0.17", default-features = false, features = ["converter"] }
 ```
 
@@ -113,7 +113,7 @@ qubit-datatype = { version = "0.17", default-features = false, features = ["conv
 <!-- minimal-dependencies: time-type -->
 ```toml
 [dependencies]
-qubit-value = { version = "0.14", default-features = false, features = ["time"] }
+qubit-value = { version = "^0.15", default-features = false, features = ["time"] }
 time = { version = "^0.3", features = ["parsing"] }
 ```
 
@@ -138,7 +138,7 @@ assert_eq!(decoded, instant);
 <!-- minimal-dependencies: complete-install -->
 ```toml
 [dependencies]
-qubit-value = { version = "0.14", features = ["all"] }
+qubit-value = { version = "^0.15", features = ["all"] }
 qubit-datatype = { version = "0.17", default-features = false, features = ["converter"] }
 bigdecimal = "0.4"
 qubit-budget = { version = "0.11", features = ["json"] }
@@ -726,7 +726,7 @@ assert_eq!(restored.data_type(), qubit_datatype::DataType::UInt64);
 <!-- minimal-dependencies: natural-json -->
 ```toml
 [dependencies]
-qubit-value = { version = "0.14", default-features = false, features = ["natural-json"] }
+qubit-value = { version = "^0.15", default-features = false, features = ["natural-json"] }
 qubit-datatype = { version = "0.17", default-features = false }
 ```
 
@@ -764,7 +764,7 @@ Wire 的 `JsonEncodeLimits` 或 rs-json 的有界编码器；`ConversionLimits` 
 <!-- minimal-dependencies: redacted-output -->
 ```toml
 [dependencies]
-qubit-value = { version = "0.14", default-features = false, features = ["redact"] }
+qubit-value = { version = "^0.15", default-features = false, features = ["redact"] }
 qubit-redact = { version = "^0.12", default-features = false }
 ```
 
