@@ -96,8 +96,8 @@ assert_eq!((first, second), (8080, 8081));
 <!-- minimal-dependencies: quick-start -->
 ```toml
 [dependencies]
-qubit-value = { version = "^0.15", default-features = false, features = ["converter"] }
-qubit-datatype = { version = "0.17", default-features = false }
+qubit-value = { version = "^0.16", default-features = false, features = ["converter"] }
+qubit-datatype = { version = "0.18", default-features = false }
 ```
 
 快速开始使用了 `Value::to`，因此这里启用 `converter`。默认 feature 集为空，请只启用实际

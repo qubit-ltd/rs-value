@@ -14,9 +14,9 @@ cargo-fuzz = true
 
 [dependencies]
 libfuzzer-sys = "^0.4"
-qubit-budget = { version = "^0.11", features = ["json"] }
-qubit-datatype = { version = "^0.17", features = ["converter", "json"] }
-qubit-json = { version = "^0.14" }
+qubit-budget = { version = "^0.12", features = ["json"] }
+qubit-datatype = { version = "^0.18", features = ["converter", "json"] }
+qubit-json = { version = "^0.15" }
 qubit-value = { "features" = ["all"], path = ".."}
 serde_json = { version = "^1.0", features = ["float_roundtrip"] }
 bigdecimal = "^0.4"
